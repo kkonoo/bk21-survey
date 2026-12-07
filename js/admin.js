@@ -75,7 +75,10 @@ function setupPanels(){
     <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">지도학생 명단 추가</h2></div>
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
-    <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>`;
+    <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
+  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">보완 자료 가져오기</h2></div>
+    <p class="msg">학과·산단 자료로 만든 보완 json(예: patch_20261207.json)을 고르면 <b>지금 자료와 맞춰 빈칸만 채우고 없는 것만 추가</b>해요. 졸업자 명단은 명단의 학생(학번 또는 이름·과정이 같은 학생)에 <b>학번·졸업 연월</b>을 채우고 상태를 <b>졸업</b>으로 바꿔요. 이미 적힌 졸업 연월이 다르면 고치지 않고 참고에만 남겨요. 강의는 같은 학기·같은 교과목명이 없을 때만 넣어요. 여러 번 눌러도 중복되지 않습니다.</p>
+    <div class="export"><input type="file" id="patch-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="patch">가져오기</button><span class="msg" id="patch-msg"></span></div></div>`;
 }
 
 /* ===== 엑셀 ===== */
@@ -228,6 +231,39 @@ async function rosterAdd(){
       await b.commit(); msg.textContent=`저장 중… ${Math.min(k+400,add.length)} / ${add.length}`}
     msg.textContent=`${add.length}명 추가, ${skip.length}명은 이미 있어 건너뛰었어요.`; await refresh();
   }catch(e){console.error(e);msg.textContent='추가하지 못했어요: '+(e.message||e)}
+}
+// 보완 자료: 교수는 이름으로 찾고, 그 순간의 자료와 비교해 빈칸만 채우고 없는 것만 추가한다 (다시 눌러도 그대로)
+async function patchImport(){
+  const f=$('#patch-file').files[0], msg=$('#patch-msg'); if(!f){msg.textContent='파일을 먼저 고르세요.';return}
+  try{
+    const d=JSON.parse(await f.text()); if(d.kind!=='patch'){msg.textContent='보완 자료 파일이 아니에요.';return}
+    await loadAll(); // 오늘 고친 것까지 보고 비교
+    const pidOf=n=>(S.data.profs.find(p=>p.name===n)||{}).id, miss=new Set();
+    const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''), ko=s=>/[가-힣]/.test(s);
+    // 같은 학생: 같은 과정이고, 학번이 같으면서 이름도 같거나(명단 이름이 영문이면 통과) 학번이 비었고 이름이 같음
+    const same=(i,r)=>{const sid=String(i.f.sid||'').trim(),n=nm(i.f.name);if(i.f.degree!==r.degree)return false;return sid===r.sid?(n===nm(r.name)||!ko(n)):(!sid&&n===nm(r.name))};
+    const ups=new Map(), add=[], n={sid:0,grad:0,status:0,diff:0,stu:0,lec:0,had:0};
+    (d.roster||[]).forEach(r=>{const pid=pidOf(r.prof); if(!pid){miss.add(r.prof);return}
+      const note=`졸업자 명단: ${r.grad} ${r.degree} 졸업 (${r.sid})`, hit=itemsOf(pid,'roster').filter(i=>same(i,r));
+      if(!hit.length&&r.add&&!add.some(x=>x.prof===pid&&x.f.sid===r.sid&&x.f.degree===r.degree)){n.stu++;
+        add.push({prof:pid,cat:'roster',pre:1,f:{name:r.name,sid:r.sid,degree:r.degree,status:'졸업',bk:'아니오',grad:r.grad},memo:note+' · 지금 이 연구실 연구원이라 졸업생으로도 추가'})}
+      hit.forEach(i=>{const x=ups.get(i.id)||{f:Object.assign({},i.f),memo:i.memo||''}, g=String(x.f.grad||'').trim();let ch=0;
+        if(!String(x.f.sid||'').trim()){x.f.sid=r.sid;n.sid++;ch=1}
+        if(!g){x.f.grad=r.grad;n.grad++;ch=1} else if((/^\d{6}/.test(g)?+g.slice(0,6):ymOf(g))!==ymOf(r.grad)&&!x.memo.includes(note)){n.diff++;ch=1} // 202508 · 2025. 8 · 2025.08.31 은 같은 달
+        if(x.f.status!=='졸업'){x.f.status='졸업';n.status++;ch=1}
+        if(ch&&!x.memo.includes(note)) x.memo=[x.memo,note].filter(Boolean).join(' · ');
+        if(ch) ups.set(i.id,x)})});
+    const tn=t=>String(t||'').split(',').map(x=>x.trim().replace(/^(\d{4})-0?([12])$/,'$1-$2')), cn=s=>String(s||'').replace(/[\s()（）·\-]/g,'').toLowerCase();
+    (d.lec||[]).forEach(l=>{const pid=pidOf(l.prof); if(!pid){miss.add(l.prof);return}
+      const has=i=>tn(i.f.term).includes(l.f.term)&&cn(i.f.course)===cn(l.f.course);
+      if(itemsOf(pid,'lec').some(has)||add.some(x=>x.prof===pid&&x.cat==='lec'&&has(x))){n.had++;return}
+      n.lec++; add.push({prof:pid,cat:'lec',pre:1,f:Object.assign({},l.f),memo:l.memo||''})});
+    if(!ups.size&&!add.length){msg.textContent=`바꿀 것이 없어요 (이미 들어간 강의 ${n.had}건).`;return}
+    if(!confirm(`지도학생 명단: ${ups.size}명 보완 (학번 ${n.sid} · 졸업 연월 ${n.grad} · 상태를 졸업으로 ${n.status} · 졸업 연월이 달라 참고에만 남김 ${n.diff}), 졸업생 ${n.stu}명 추가\n대학원 강의: ${n.lec}건 추가 (이미 있는 ${n.had}건은 건너뜀)${miss.size?`\n명단에 없는 교수(건너뜀): ${[...miss].join(', ')}`:''}\n\n계속할까요?`))return;
+    const ops=[...[...ups].map(([id,x])=>b=>b.update(db.doc('items/'+id),{f:x.f,memo:x.memo,updatedAt:TS()})),...add.map(x=>b=>b.set(db.collection('items').doc(),Object.assign(x,{rv:{s:'none',c:''},updatedAt:TS()})))];
+    for(let k=0;k<ops.length;k+=400){const b=db.batch();ops.slice(k,k+400).forEach(op=>op(b));await b.commit();msg.textContent=`저장 중… ${Math.min(k+400,ops.length)} / ${ops.length}`}
+    const done=`학생 ${ups.size}명 보완, 졸업생 ${n.stu}명·강의 ${n.lec}건 추가했어요.`; msg.textContent=done; await refresh(); toast(done,8000); // 새로 그리면 위 문구가 지워져서
+  }catch(e){console.error(e);msg.textContent='가져오지 못했어요: '+(e.message||e)}
 }
 async function seedImport(){
   const f=$('#seed-file').files[0], msg=$('#seed-msg'); if(!f){msg.textContent='파일을 먼저 고르세요.';return}

@@ -52,6 +52,7 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(S.tsv);toast('복사했어요. 엑셀에 붙여 넣으세요')}catch(_){const t=$('#tsv');t.focus();t.select();toast('아래 내용을 선택해 복사해 주세요')}}
   if(act==='seed') await seedImport();
   if(act==='rosteradd') await rosterAdd();
+  if(act==='patch') await patchImport();
   if(act==='links'){if(S.links){S.links=null;render()}else await loadLinks()}
   if(act==='newkey') await newKey();
   if(act==='addprof') await addProf();
