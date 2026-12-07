@@ -81,8 +81,8 @@ function topPick(c){
   return `<label class="full"><span>다른 실적에서 불러오기</span><select id="top-pick"><option value="">논문·특허 등에서 고르기 (대표 후보로 표시한 것이 위에 있어요)</option>${src.map(i=>`<option value="${i.id}">${i.f.rep==='예'?'[후보] ':''}[${i.cat==='paper'?'논문':esc(i.f.kind||'특허 등')}] ${esc(String(i.f.ym||i.f.date||'').slice(0,7)+' '+String(i.f.title||'').slice(0,80))}</option>`).join('')}</select><span class="help">고르면 종류·연도·업적이 채워지고, 써 둔 우수성이 있으면 설명 칸에 옮겨져요.</span></label>`;
 }
 function formHTML(c,f,id){
-  const it=id&&isAdmin()&&S.data.items.find(x=>x.id===id); // 관리자만 기초자료 '참고'를 고칠 수 있음
-  return `<form class="edit" data-cat="${c.key}" data-id="${id||''}" novalidate>${aiBoxHTML()}${topPick(c)}${c.fields.map(fd=>fieldHTML(fd,f[fd.k],f)).join('')}${it&&it.memo?`<label class="full"><span>참고 (기초자료 · 관리자만 수정)</span><input name="__memo" value="${esc(it.memo)}"><span class="help">틀린 기초자료면 고치거나 지워 주세요</span></label>`:''}<div class="bar"><span class="msg err" id="form-err"></span><button type="button" class="btn" data-act="cancel">취소</button><button class="btn primary" type="submit">저장</button></div></form>`}
+  const it=id&&S.data.items.find(x=>x.id===id); // 기초자료 '참고'는 각 링크에서 고칠 수 있음
+  return `<form class="edit" data-cat="${c.key}" data-id="${id||''}" novalidate>${aiBoxHTML()}${topPick(c)}${c.fields.map(fd=>fieldHTML(fd,f[fd.k],f)).join('')}${it&&it.memo?`<label class="full"><span>참고 (기초자료)</span><input name="__memo" value="${esc(it.memo)}"><span class="help">틀린 기초자료면 고치거나 지워 주세요</span></label>`:''}<div class="bar"><span class="msg err" id="form-err"></span><button type="button" class="btn" data-act="cancel">취소</button><button class="btn primary" type="submit">저장</button></div></form>`}
 
 async function doiFill(){
   const inp=$('#f-doi'), msg=$('#doi-msg'); const doi=inp.value.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/^doi:\s*/i,'');
