@@ -66,6 +66,7 @@ document.addEventListener('click',async e=>{
   if(act==='svfindsave') await svFindSave();
   if(act==='svfindclose'){S.svFind=null;render()}
   if(act==='svids') await svIds();
+  if(act==='svimport') await svImport();
   if(act==='publish') await publishAgg();
   if(act==='post'){const t=$('#bd-new'),v=t.value.trim();if(!v){toast('내용을 적어 주세요');t.focus();return}
     const x={text:v,by:S.name||'',at:TS(),reply:'',rby:''};

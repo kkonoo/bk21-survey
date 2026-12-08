@@ -1,4 +1,4 @@
-// SciVal (Elsevier API): 교수별 Scopus Author ID로 논문 수·FWCI·피인용·h-index, 논문별 FWCI (DOI로) 불러오기 (관리자)
+// SciVal (Elsevier API): 교수별 Scopus Author ID로 논문 수·FWCI·피인용·h-index, 논문별 FWCI (DOI로), 논문 목록 불러오기 (관리자)
 /* ===== SciVal ===== */
 // 키는 관리자 브라우저에만 저장. 학교 구독은 교내 IP로 인정되므로 교내 네트워크에서만 불러올 수 있다
 const SV_KEY='bk21-scival-key', EL='https://api.elsevier.com', SV_API=EL+'/analytics/scival/author/metrics';
@@ -14,9 +14,10 @@ function svPanel(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">SciVal (FWCI · 교수 지표)</h2></div>
     <p class="msg"><b>교내 네트워크</b>에서만 돼요. <b>논문 FWCI 채우기</b>는 입력된 논문의 DOI로 SciVal FWCI를 찾아 논문마다 넣어요 (논문 카드·엑셀·참여 교수 시뮬레이션에 나옴). DOI 있는 논문 ${papers.length}편 중 FWCI 있음 <b>${papers.filter(i=>i.f.fwci).length}</b>편</p>
     <p class="msg"><b>교수 지표 불러오기</b>는 교수님마다 넣은 <b>Scopus Author ID</b>로 SciVal의 논문 수·FWCI·피인용 수·h-index를 교수 정보에 저장해요 (관리자의 교수 요약에만 보임). ID는 <b>Scopus ID 찾기</b>(입력된 논문의 저자 목록에서 찾음), 교수님 안내 화면, 아래 일괄 입력으로 넣어요. ID 있는 교수 <b>${P.filter(p=>p.scopus).length}</b> / ${P.length}명 · 불러온 교수 <b>${P.filter(svOf).length}</b>명</p>
+    <p class="msg"><b>Scopus 논문 불러오기</b>는 교수님마다 Scopus Author ID로 <b>2021년 이후 저널 논문</b>을 찾아 <b>논문 탭에 없는 것만</b> 넣어요 (DOI나 제목이 같으면 건너뜀). 제목·학술지·게재연월·권호·쪽·저자 수·IF·JCR·국외 공동저자가 채워지고, <b>저자 역할·지도학생 주저자</b>는 연구실에서 골라요. 한 번 본 논문은 연구실에서 지워도 다시 들어오지 않아요. 넣은 뒤 <b>논문 FWCI 채우기</b>를 눌러 주세요.</p>
     <div class="export"><input type="password" id="sv-key" value="${esc(svKey())}" placeholder="Elsevier API 키" autocomplete="off" spellcheck="false" style="max-width:300px" aria-label="Elsevier API 키">
       <select id="sv-yr" aria-label="SciVal 기간">${SV_YR.map(([v,l])=>`<option value="${v}" ${v===S.svYr?'selected':''}>${l}</option>`).join('')}</select>
-      <button class="btn primary" data-act="svpaper">논문 FWCI 채우기</button><button class="btn" data-act="svfind">Scopus ID 찾기</button><button class="btn" data-act="svfetch">교수 지표 불러오기</button><span class="msg" id="sv-msg"></span></div>
+      <button class="btn primary" data-act="svpaper">논문 FWCI 채우기</button><button class="btn" data-act="svfind">Scopus ID 찾기</button><button class="btn" data-act="svfetch">교수 지표 불러오기</button><button class="btn" data-act="svimport">Scopus 논문 불러오기</button><span class="msg" id="sv-msg"></span></div>
     <p class="msg">API 키는 이 브라우저에만 저장돼요.</p>${S.svFind?svFindHTML():''}
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Scopus Author ID 일괄 입력</summary>
       <p class="msg">한 줄에 한 분씩 <b>이름 ID</b>로 적고 적용을 누르세요. 엑셀의 두 칸을 그대로 붙여 넣어도 돼요. 적힌 교수님만 바뀌어요.</p>
@@ -99,6 +100,47 @@ async function svPaperFill(){
   try{for(let a=0;a<ups.length;a+=400){const w=db.batch();ups.slice(a,a+400).forEach(([i,f])=>w.update(db.doc('items/'+i.id),{f}));await w.commit()}
     ups.forEach(([i,f])=>i.f=f)}catch(e){fail(e);return}
   render(); $('#sv-msg').textContent=`논문 ${ups.length}건에 FWCI를 넣었어요. `+note;
+}
+// Scopus 논문 불러오기: 교수마다 Scopus Author ID로 2021년 이후 저널 논문을 찾아 논문 탭에 없는 것만 넣는다 (DOI 또는 제목이 같으면 건너뜀. 정정·철회 공지는 뺌).
+// 저자 역할·지도학생 주저자는 비워 두고 연구실에서 고른다. 한 번 본 논문 번호는 profs.svGot에 남겨, 연구실에서 지운 논문이 다시 들어오지 않게 한다
+const svTK=s=>String(s||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
+async function svImport(){
+  const msg=$('#sv-msg'), P=S.data.profs.filter(p=>/^\d{6,}$/.test(p.scopus||''));
+  if(!svKey()){toast('Elsevier API 키를 넣어 주세요');$('#sv-key').focus();return}
+  if(!P.length){msg.textContent='Scopus Author ID가 들어간 교수가 없어요.';return}
+  const base=Number(S.data.jcrBase)||0, add=[], per=[]; let nOld=0;
+  try{
+    for(let n=0;n<P.length;n++){const p=P[n], E=[];
+      for(let st=0,tot=1;st<tot;st+=25){msg.textContent=`논문 찾는 중… ${p.name} (${n+1} / ${P.length})`;
+        const r=await svJSON(EL+'/content/search/scopus',{query:`AU-ID(${p.scopus}) AND PUBYEAR > 2020`,view:'COMPLETE',count:'25',start:String(st)});
+        if(r.err) throw svErr(r);
+        const sr=r.d['search-results']||{}; tot=+sr['opensearch:totalResults']||0; E.push(...(sr.entry||[]).filter(e=>e['dc:identifier']))}
+      const have=itemsOf(p.id,'paper'), dois=new Set(have.map(i=>doiNorm(i.f.doi)).filter(Boolean)), tis=new Set(have.map(i=>svTK(i.f.title)).filter(Boolean)), got=new Set(p.svGot||[]), ids=[]; let k=0;
+      for(const e of E){const sid=String(e['dc:identifier']).split(':')[1], doi=doiNorm(e['prism:doi']), title=String(e['dc:title']||'').replace(/<[^>]+>/g,''), tk=svTK(title);
+        if(doi) S.svSid[doi]=sid; // 논문 FWCI 채우기가 다시 찾지 않게
+        if(e['prism:aggregationType']!=='Journal'||['er','tb'].includes(e.subtype)||got.has(sid)) continue;
+        got.add(sid); ids.push(sid);
+        if((doi&&dois.has(doi))||(tk&&tis.has(tk))){nOld++;continue}
+        if(doi)dois.add(doi); if(tk)tis.add(tk);
+        const cd=String(e['prism:coverDate']||''), ym=cd.slice(0,4)+(cd.slice(5,7)?'.'+cd.slice(5,7):''), iss=[e['prism:issn'],e['prism:eIssn']].filter(Boolean), jn=e['prism:publicationName']||'';
+        const A=e.affiliation||[], out=A.filter(a=>a['affiliation-country']&&a['affiliation-country']!=='South Korea'), ac=e['author-count']||{};
+        const j=await jcrExact(iss,jn,pubJcrYear(ym)), c=base?await jcrExact(iss,jn,base):null;
+        const f={doi:String(e['prism:doi']||'').trim(),title,journal:jn,ym,vol:e['prism:volume']?e['prism:volume']+(e['prism:issueIdentifier']?'('+e['prism:issueIdentifier']+')':''):'',pages:e['prism:pageRange']||e['article-number']||'',
+          if:j&&j.if!=null?String(j.if):'',jcr:j&&j.pct!=null?String(j.pct):'',if_cur:c&&c.if!=null?String(c.if):'',jcr_cur:c&&c.pct!=null?String(c.pct):'',
+          nauth:String(ac['$']||ac['@total']||''),intl:A.length?(out.length?'예':'아니오'):'',pinst:[...new Set(out.map(a=>a['affiliation-country']+' / '+(a.affilname||'')))].slice(0,3).join('; ')};
+        add.push({prof:p.id,cat:'paper',pre:0,f,memo:`Scopus에서 불러옴 (${e.subtypeDescription||'종류 미상'})`+(A.length&&!A.some(a=>/kyungpook/i.test(a.affilname||''))?' · 경북대 소속 표기 없음':''),rv:{s:'none',c:''}}); k++}
+      per.push([p,k,ids]);
+    }
+  }catch(e){svFail(e);return}
+  if(!add.length){msg.textContent=`새로 넣을 논문이 없어요 (이미 있는 논문 ${nOld}편).`;return}
+  const who=per.filter(x=>x[1]);
+  if(!confirm(`교수 ${who.length}명의 논문 탭에 ${add.length}편을 넣을까요? (이미 있는 논문 ${nOld}편은 건너뜀)\n저자 역할·지도학생 주저자는 비어 있어 연구실에서 골라야 해요.\n\n${who.map(([p,k])=>p.name+' '+k).join(', ')}`)){msg.textContent='';return}
+  const FV=firebase.firestore.FieldValue, save=per.filter(x=>x[2].length);
+  const ops=[...add.map(x=>w=>{const ref=db.collection('items').doc();x.id=ref.id;w.set(ref,{prof:x.prof,cat:x.cat,pre:x.pre,f:x.f,memo:x.memo,rv:x.rv,updatedAt:TS()})}),
+    ...save.map(([p,k,ids])=>w=>w.update(db.doc('profs/'+p.id),Object.assign({svGot:FV.arrayUnion(...ids)},k?{'done.paper':0}:{})))];
+  try{for(let a=0;a<ops.length;a+=400){const w=db.batch();ops.slice(a,a+400).forEach(o=>o(w));await w.commit()}
+    S.data.items.push(...add); save.forEach(([p,k,ids])=>{p.svGot=[...(p.svGot||[]),...ids];if(k){p.done=p.done||{};p.done.paper=0}})}catch(e){fail(e);return}
+  render(); $('#sv-msg').textContent=`교수 ${who.length}명에게 논문 ${add.length}편을 넣었어요. 이어서 '논문 FWCI 채우기'를 눌러 주세요.`;
 }
 async function svIds(){
   const msg=$('#sv-idmsg'), ups=[], miss=[], bad=[];

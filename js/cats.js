@@ -47,7 +47,7 @@ const CATS = [
     {k:'crep',l:'대표 진로 사례 추천 (졸업생)',t:'yn'},
     {k:'cdesc',l:'대표 진로 사례 설명 (추천할 때만)',t:'area',max:200,full:1},
    ], title:f=>f.name+(f.sid?' · '+f.sid:''), meta:f=>[f.degree, f.status, f.admit&&((degGroup(f.degree)==='연구원'?'임용 ':'입학 ')+f.admit), f.grad&&((f.status==='중단'?'중단 ':/종료$/.test(f.status)?'종료 ':'졸업 ')+f.grad), f.career], chips:f=>[f.bk==='예'&&['rep','BK 참여'], f.bk!=='예'&&f.bkever==='예'&&['pre','BK 참여 이력'], f.status&&!STATUS_OF(f.degree).includes(f.status)&&['fix','상태 다시 선택'], f.foreign==='예'&&['pre','외국인'], f.med==='예'&&['pre','의학 계열'], f.status==='졸업'&&!f.ckind&&['fix','진로 미입력'], f.crep==='예'&&['rep','대표 진로 사례'], f.crep==='예'&&!f.cdesc&&['fix','사례 설명 미작성'], degGroup(f.degree)==='대학원'&&!(f.sid||'').trim()&&['fix','학번 미입력']]},
-  {key:'paper', name:'논문', table:'3-2 · 3-3', rule:'<b>2021.1 이후</b> 게재된 SCI(E)·SSCI·A&HCI·등재(후보)·Scopus 논문 전체 (경북대 소속 표기, 권·호·쪽이 있는 논문). DOI만 넣고 <b>자동 채우기</b>를 누르세요. <b>IF와 JCR 상위 %를 S2Journal·JCR에서 확인해 넣어 주세요</b> (참고 칸의 IF는 중간평가 1차조사 값, 2025년 기준) (출판 당시: 7–12월 출판은 전년도, 1–6월 출판은 전전년도 JCR). 신청서는 <b>대표업적 1인당 3건</b>(정성 70%)과 <b>전체 논문</b>(정량 30%)을 함께 봅니다. <b>저서·북챕터</b>도 대표업적으로 낼 수 있어요 (특허·기술이전·창업·저서 탭에서 후보로 표시).',
+  {key:'paper', name:'논문', table:'3-2 · 3-3', rule:'<b>2021.1 이후</b> 게재된 SCI(E)·SSCI·A&HCI·등재(후보)·Scopus 논문 전체 (경북대 소속 표기, 권·호·쪽이 있는 논문). DOI만 넣고 <b>자동 채우기</b>를 누르세요. <b>Scopus에서 미리 넣은 논문</b>(참고에 "Scopus에서 불러옴")은 <b>수정</b>을 눌러 <b>저자 역할과 지도학생 주저자</b>를 골라 주세요. 본인 논문이 아니면 삭제하고, 빠진 논문(KCI 등재지 등)은 + 추가로 넣어 주세요. <b>IF와 JCR 상위 %를 S2Journal·JCR에서 확인해 넣어 주세요</b> (참고 칸의 IF는 중간평가 1차조사 값, 2025년 기준) (출판 당시: 7–12월 출판은 전년도, 1–6월 출판은 전전년도 JCR). 신청서는 <b>대표업적 1인당 3건</b>(정성 70%)과 <b>전체 논문</b>(정량 30%)을 함께 봅니다. <b>저서·북챕터</b>도 대표업적으로 낼 수 있어요 (특허·기술이전·창업·저서 탭에서 후보로 표시).',
    fields:[
     {k:'doi',l:'DOI',t:'doi',req:1,full:1},
     {k:'title',l:'논문 제목',t:'text',req:1,full:1},
@@ -69,7 +69,7 @@ const CATS = [
     {k:'pinst',l:'국가 / 소속기관 (국제일 때)',t:'text',ph:'미국 / Harvard Medical School'},
     {k:'rep',l:'대표업적 후보로 추천',t:'yn'},
     {k:'merit',l:'대표업적 우수성 (후보일 때만)',t:'area',max:500,full:1},
-   ], title:f=>f.title, meta:f=>[f.journal, f.ym, f.vol&&('Vol. '+f.vol), f.if&&('IF '+f.if+(f.jcr?' · 상위 '+f.jcr+'%':'')+' (출판 당시)'), f.if_cur&&('IF '+f.if_cur+(f.jcr_cur?' · 상위 '+f.jcr_cur+'%':'')+' (기준 '+(S.data.jcrBase||'')+')'), f.fwci&&('FWCI '+f.fwci), f.role, f.nauth&&('저자 '+f.nauth+'명'), f.doi&&('DOI '+f.doi)], chips:f=>[ROLE_REDO.includes(f.role)&&['fix','저자 역할 다시 선택'], f.rep==='예'&&['rep','대표 후보'], f.student&&['pre','학생 주저자: '+f.student], f.intl==='예'&&['pre','국제공동'], f.rep==='예'&&!f.merit&&['fix','우수성 미작성'], !f.jcr&&['fix','JCR 상위 % 미입력']]},
+   ], title:f=>f.title, meta:f=>[f.journal, f.ym, f.vol&&('Vol. '+f.vol), f.if&&('IF '+f.if+(f.jcr?' · 상위 '+f.jcr+'%':'')+' (출판 당시)'), f.if_cur&&('IF '+f.if_cur+(f.jcr_cur?' · 상위 '+f.jcr_cur+'%':'')+' (기준 '+(S.data.jcrBase||'')+')'), f.fwci&&('FWCI '+f.fwci), f.role, f.nauth&&('저자 '+f.nauth+'명'), f.doi&&('DOI '+f.doi)], chips:f=>[!f.role&&['fix','저자 역할 미입력'], ROLE_REDO.includes(f.role)&&['fix','저자 역할 다시 선택'], f.rep==='예'&&['rep','대표 후보'], f.student&&['pre','학생 주저자: '+f.student], f.intl==='예'&&['pre','국제공동'], f.rep==='예'&&!f.merit&&['fix','우수성 미작성'], !f.jcr&&['fix','JCR 상위 % 미입력']]},
   {key:'grant', name:'연구비', table:'3-1', rule:'2021.1 이후 수행 과제. 신청서는 <b>연도별 입금액</b>(입금일 기준)으로 1인당 수주액을 계산합니다. <b>공동연구원 참여 과제도</b> 입력해 주세요 (경북대 산단 입금분 또는 책임자 지분확인서로 인정). 산단을 거치지 않은 참여 과제는 과제마다 있는 <b>지분확인서</b> 버튼(과제 정보가 채워진 양식) 또는 위의 빈 양식으로 연구책임자 확인·서명을 받아 증빙으로 올려 주세요. 교내 연구비·민간부담금 제외, 금액은 천원 단위.',
    fields:[
     {k:'title',l:'과제명',t:'text',req:1,full:1},
