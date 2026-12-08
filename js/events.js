@@ -82,7 +82,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='flt'){S.filterFix=t.checked;render();return}
   if(t.id==='recap-p'){S.recapP=t.value;render();return}
   if(t.id==='sv-yr'){S.svYr=t.value;return}
-  if(/^sim-(sort|ifk|from|to)$/.test(t.id)){S.sim[t.id.slice(4)]=t.value;render();return}
+  if(/^sim-(who|sort|ifk|from|to)$/.test(t.id)){S.sim[t.id.slice(4)]=t.value;if(t.id==='sim-who')S.sim.n=0;render();return} // 대상을 바꾸면 그 대상 전원 참여부터
   if((t.name==='start'||t.name==='end')&&t.form&&t.form.querySelector('[data-years]')){const box=t.form.querySelector('[data-years]'),k=box.dataset.years,cur={};
     box.querySelectorAll('input').forEach(x=>{if(x.value.trim())cur[x.name.slice(k.length+1)]=x.value.trim()});box.innerHTML=yearBoxes(k,{start:t.form.elements.start.value,end:t.form.elements.end.value},cur);return}
   if(t.name==='degree'&&t.form&&t.form.elements.status){const st=t.form.elements.status,cur=st.value;st.innerHTML='<option value="">선택</option>'+STATUS_OF(t.value).map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('');return}
