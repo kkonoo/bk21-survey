@@ -77,7 +77,7 @@ function setupPanels(){
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">보완 자료 가져오기</h2></div>
-    <p class="msg">학과·산단 자료로 만든 보완 json(예: patch_20261207.json)을 고르면 <b>지금 자료와 맞춰 빈칸만 채우고 없는 것만 추가</b>해요. 졸업자 명단은 명단의 학생(학번 또는 이름·과정이 같은 학생)에 <b>학번·졸업 연월</b>을 채우고 상태를 <b>졸업</b>으로 바꿔요. 이미 적힌 졸업 연월이 다르면 고치지 않고 참고에만 남겨요. 강의는 같은 학기·같은 교과목명이 없을 때만 넣어요. 여러 번 눌러도 중복되지 않습니다.</p>
+    <p class="msg">학과·산단 자료로 만든 보완 json(예: patch_20261207.json)을 고르면 <b>지금 자료와 맞춰 빈칸만 채우고 없는 것만 추가</b>해요. 졸업자 명단은 명단의 학생(학번 또는 이름·과정이 같은 학생)에 <b>학번·졸업 연월</b>을 채우고 상태를 <b>졸업</b>으로 바꿔요. 이미 적힌 졸업 연월이 다르면 고치지 않고 참고에만 남겨요. 강의는 같은 학기·같은 교과목명이 없을 때만 넣어요. 사업단 자료(예: patch_20261209.json)는 졸업생의 <b>빈 진로 칸</b>, <b>빈 학번·BK 참여 이력</b>을 채우고, 국제학회 발표는 같은 학생·같은 달 실적이 없을 때만 지도학생 실적에 넣어요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="patch-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="patch">가져오기</button><span class="msg" id="patch-msg"></span></div></div>`;
 }
 
@@ -242,7 +242,7 @@ async function patchImport(){
     const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''), ko=s=>/[가-힣]/.test(s);
     // 같은 학생: 같은 과정이고, 학번이 같으면서 이름도 같거나(명단 이름이 영문이면 통과) 학번이 비었고 이름이 같음
     const same=(i,r)=>{const sid=String(i.f.sid||'').trim(),n=nm(i.f.name);if(i.f.degree!==r.degree)return false;return sid===r.sid?(n===nm(r.name)||!ko(n)):(!sid&&n===nm(r.name))};
-    const ups=new Map(), add=[], n={sid:0,grad:0,status:0,diff:0,stu:0,lec:0,had:0};
+    const ups=new Map(), add=[], n={sid:0,grad:0,status:0,diff:0,stu:0,lec:0,had:0,ck:0,chad:0,bk:0,bsid:0,sadd:0,shad:0}, lost={career:[],bk:[],stu:[]};
     (d.roster||[]).forEach(r=>{const pid=pidOf(r.prof); if(!pid){miss.add(r.prof);return}
       const note=`졸업자 명단: ${r.grad} ${r.degree} 졸업 (${r.sid})`, hit=itemsOf(pid,'roster').filter(i=>same(i,r));
       if(!hit.length&&r.add&&!add.some(x=>x.prof===pid&&x.f.sid===r.sid&&x.f.degree===r.degree)){n.stu++;
@@ -258,11 +258,34 @@ async function patchImport(){
       const has=i=>tn(i.f.term).includes(l.f.term)&&cn(i.f.course)===cn(l.f.course);
       if(itemsOf(pid,'lec').some(has)||add.some(x=>x.prof===pid&&x.cat==='lec'&&has(x))){n.had++;return}
       n.lec++; add.push({prof:pid,cat:'lec',pre:1,f:Object.assign({},l.f),memo:l.memo||''})});
-    if(!ups.size&&!add.length){msg.textContent=`바꿀 것이 없어요 (이미 들어간 강의 ${n.had}건).`;return}
-    if(!confirm(`지도학생 명단: ${ups.size}명 보완 (학번 ${n.sid} · 졸업 연월 ${n.grad} · 상태를 졸업으로 ${n.status} · 졸업 연월이 달라 참고에만 남김 ${n.diff}), 졸업생 ${n.stu}명 추가\n대학원 강의: ${n.lec}건 추가 (이미 있는 ${n.had}건은 건너뜀)${miss.size?`\n명단에 없는 교수(건너뜀): ${[...miss].join(', ')}`:''}\n\n계속할까요?`))return;
+    // 사업단 자료(취창업·BK 인건비·국제학회): 학생은 학번이 같거나, 학번이 비었고 이름·과정이 같은 학생 (석박통합은 석사·박사 어느 쪽과도 맞음). 지도교수는 여러 명일 수 있음
+    const pidsOf=v=>[].concat(v||[]).map(x=>{const p=pidOf(x);if(!p)miss.add(x);return p}).filter(Boolean);
+    const degOk=(i,degs)=>degs.includes(i.f.degree)||i.f.degree==='석박통합';
+    const stuOf=(pids,r,degs)=>pids.flatMap(p=>itemsOf(p,'roster')).filter(i=>{const sid=String(cur(i).f.sid||'').trim();return sid?sid===r.sid:nm(i.f.name)===nm(r.name)&&degOk(i,degs)});
+    const cur=i=>ups.get(i.id)||{f:Object.assign({},i.f),memo:i.memo||''}, put=(i,x,note)=>{if(!x.memo.includes(note))x.memo=[x.memo,note].filter(Boolean).join(' · ');ups.set(i.id,x)};
+    // 진로: 졸업·수료 학생의 빈 진로 칸만 채움. 이미 적힌 진로는 그대로. 석사 졸업 후 박사에 진학한 학생은 자료에 박사 학번으로 두 줄이 있어 과정까지 맞춰 보고, 나중 졸업부터 채움
+    (d.career||[]).slice().sort((a,b)=>ymOf(b.grad)-ymOf(a.grad)).forEach(r=>{const hit=stuOf(pidsOf(r.prof),r,[r.degree]).filter(i=>degOk(i,[r.degree])&&['졸업','수료'].includes(cur(i).f.status)); if(!hit.length){lost.career.push(r.name);return}
+      hit.forEach(i=>{const x=cur(i); if(x.f.ckind&&(x.f.ckind!==r.ckind||!r.career||String(x.f.career||'').trim())){n.chad++;return}
+        x.f.ckind=r.ckind; if(r.career&&!String(x.f.career||'').trim())x.f.career=r.career; n.ck++;
+        put(i,x,`취창업 자료: ${r.grad} ${r.degree} 졸업 · ${r.ckind}${r.career?' · '+r.career:''}`)})});
+    // BK 참여 이력: 빈 학번(한 명만 찾았을 때)과 빈 참여 이력 칸을 채움. '아니오'로 적힌 이력은 그대로
+    (d.bk||[]).forEach(r=>{const hit=stuOf(pidsOf(r.prof),r,r.degrees); if(!hit.length){lost.bk.push(r.name);return}
+      hit.forEach(i=>{const x=cur(i);let ch=0;
+        if(r.sid&&!String(x.f.sid||'').trim()&&hit.length===1){x.f.sid=r.sid;n.bsid++;ch=1}
+        if(!x.f.bkever){x.f.bkever='예';n.bk++;ch=1}
+        if(ch)put(i,x,`BK 인건비 자료: ${r.terms}`)})});
+    // 지도학생 실적: 같은 학생·구분·연월의 실적이 없을 때만 추가. 학생 이름은 명단에 적힌 대로 넣음 (명단에서 고르는 칸이라)
+    (d.stu||[]).forEach(s=>{const who=stuOf(pidsOf(s.prof),s,s.degrees)[0]; if(!who){lost.stu.push(s.name);return}
+      const f=Object.assign({student:who.f.name},s.f), has=i=>nm(i.f.student)===nm(f.student)&&i.f.kind===f.kind&&ymOf(i.f.date)===ymOf(f.date);
+      if(itemsOf(who.prof,'stu').some(has)||add.some(x=>x.prof===who.prof&&x.cat==='stu'&&has(x)&&x.f.title===f.title)){n.shad++;return}
+      n.sadd++; add.push({prof:who.prof,cat:'stu',pre:1,f,memo:s.memo||''})});
+    const names=a=>{const u=[...new Set(a)];return u.length?` · 명단에서 못 찾음 ${u.length}명 (${u.slice(0,8).join(', ')}${u.length>8?' 외':''})`:''};
+    const extra=(d.career||d.bk||d.stu)?`\n진로: ${n.ck}명 채움 (이미 적혀 있음 ${n.chad})${names(lost.career)}\nBK 참여 이력: ${n.bk}명 표시 · 학번 ${n.bsid}명 채움${names(lost.bk)}\n지도학생 실적: ${n.sadd}건 추가 (이미 있음 ${n.shad})${names(lost.stu)}`:'';
+    if(!ups.size&&!add.length){msg.textContent=`바꿀 것이 없어요 (이미 들어간 강의 ${n.had}건).${extra}`;return}
+    if(!confirm(`지도학생 명단: ${ups.size}명 보완 (학번 ${n.sid} · 졸업 연월 ${n.grad} · 상태를 졸업으로 ${n.status} · 졸업 연월이 달라 참고에만 남김 ${n.diff}), 졸업생 ${n.stu}명 추가\n대학원 강의: ${n.lec}건 추가 (이미 있는 ${n.had}건은 건너뜀)${extra}${miss.size?`\n명단에 없는 교수(건너뜀): ${[...miss].join(', ')}`:''}\n\n계속할까요?`))return;
     const ops=[...[...ups].map(([id,x])=>b=>b.update(db.doc('items/'+id),{f:x.f,memo:x.memo,updatedAt:TS()})),...add.map(x=>b=>b.set(db.collection('items').doc(),Object.assign(x,{rv:{s:'none',c:''},updatedAt:TS()})))];
     for(let k=0;k<ops.length;k+=400){const b=db.batch();ops.slice(k,k+400).forEach(op=>op(b));await b.commit();msg.textContent=`저장 중… ${Math.min(k+400,ops.length)} / ${ops.length}`}
-    const done=`학생 ${ups.size}명 보완, 졸업생 ${n.stu}명·강의 ${n.lec}건 추가했어요.`; msg.textContent=done; await refresh(); toast(done,8000); // 새로 그리면 위 문구가 지워져서
+    const done=`학생 ${ups.size}명 보완, 졸업생 ${n.stu}명·강의 ${n.lec}건·학생 실적 ${n.sadd}건 추가했어요.`; msg.textContent=done; await refresh(); toast(done,8000); // 새로 그리면 위 문구가 지워져서
   }catch(e){console.error(e);msg.textContent='가져오지 못했어요: '+(e.message||e)}
 }
 async function seedImport(){
