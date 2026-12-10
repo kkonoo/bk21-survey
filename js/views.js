@@ -75,7 +75,8 @@ function homePanel(p,mode){
        <li>항목마다 아래의 <b>이 항목 확인 완료</b>를 눌러 주세요. 해당 실적이 없어도 눌러 주시면 됩니다.</li></ol>
        <p class="msg">입력한 내용은 바로 저장됩니다. 여러 번 나눠서 하셔도 돼요.</p>`
     : `<p class="msg">왼쪽에서 항목을 열어 건별로 확인하거나 수정 요청을 남기세요.</p>`;
-  return `<div class="panel home">
+  return `<div class="notice"><b>공지사항</b><ul>${NOTICES().map(n=>`<li>${n}</li>`).join('')}</ul></div>
+  <div class="panel home">
     <h2>${mode==='prof'?`${esc(p.name)} 교수님, 실적 확인을 부탁드립니다`:`${esc(p.name)} 교수 · 검토 요약`}</h2>
     <div class="kpis">
       <div><b>${st.done} / ${CATS.length}</b><span>확인 끝난 항목</span></div>
@@ -89,7 +90,6 @@ function homePanel(p,mode){
     ${fixes.length?`<div class="items">${fixes.map(i=>`<div class="item fix"><div><div class="t">${esc(CAT[i.cat].title(i.f))}</div><div class="meta"><span>${CAT[i.cat].name}</span></div></div><div class="acts"><button class="btn sm" data-goto="${i.cat}">열기</button></div><div class="note">의견: ${esc(i.rv.c)}</div></div>`).join('')}</div>`
       :`<p class="msg">수정 요청이 없어요.</p>`}
   </div>
-  <div class="notice"><b>공지사항</b><ul>${NOTICES().map(n=>`<li>${n}</li>`).join('')}</ul></div>
   <div class="panel" style="margin-bottom:16px">${steps}</div>${qPanel(p,'home',mode)}`;
 }
 
