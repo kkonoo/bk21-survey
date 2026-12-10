@@ -3,7 +3,7 @@ S.fold={}; // 관리자 화면의 접는 칸 (data-fold 이름 → 펼침 여부
 const fold=k=>`data-fold="${k}" ${S.fold[k]?'open':''}`;
 function adminHome(){
   const P=S.data.profs;
-  if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${linkPanel()}${setupPanels()}`;
+  if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${seedPanel()}${linkPanel()}${setupPanels()}`;
   const rows=P.map(p=>{const st=stats(p);return `<tr class="click" data-open="${p.id}">
     <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}</td>
     <td><select data-assign="${p.id}" aria-label="${esc(p.name)} 담당 교수"><option value="">미배정</option>${S.data.reviewers.map(r=>`<option value="${r.id}" ${r.id===p.rev?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td>
@@ -66,6 +66,9 @@ function linkPanel(){
       <select id="nk-role" aria-label="새 링크 권한"><option value="admin">관리자 (전체 보기·취합·링크 관리)</option>${S.data.profs.map(p=>`<option value="${p.id}">${esc(p.name)} 교수님 대신 입력</option>`).join('')}</select>
       <button class="btn" data-act="newkey">링크 만들기</button></div></div>`;
 }
+const seedPanel=()=>`  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
+    <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
+    <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>`;
 function setupPanels(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">마감일</h2></div>
     <div class="export"><input id="deadline" value="${esc(S.data.deadline)}" style="max-width:240px" aria-label="마감일"><button class="btn" data-act="deadline">저장</button></div></div>
@@ -79,9 +82,6 @@ function setupPanels(){
     <div class="export"><span class="msg">기준 연도 JCR</span><select id="jcr-base" style="width:auto" aria-label="기준 연도 JCR"><option value="">선택</option>${S.data.jcrYears.slice().sort().reverse().map(y=>`<option ${String(y)===String(S.data.jcrBase)?'selected':''}>${y}</option>`).join('')}</select>
       <button class="btn" data-act="jcrfill">논문 IF·JCR 채우기</button></div><p class="msg" id="jcr-msg"></p></div>
   ${svPanel()}
-  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
-    <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
-    <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">지도학생 명단 추가</h2></div>
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
