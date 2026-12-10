@@ -40,10 +40,10 @@ function simRows(){
   });
   return rows;
 }
-// 맨 위 문장: {대상} X명 중 N명을 참여시킬 때 {지표} {값}
+// 맨 위 문장: {대상} X명 중 N명을 참여시킬 때 총 대학원생 수 (지표 값은 아래 카드에)
 function simHead(){
-  const N=S.sim.n, M=simMet(), c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
-  return `${who} ${S.simRows.length}명 중 ${N}명을 참여시킬 때 ${M[1]} ${simFmt(M[5](c,simYears()),M[3])}${M[2]?' '+M[2]:''}`;
+  const N=S.sim.n, c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
+  return `${who} ${S.simRows.length}명 중 ${N}명을 참여시킬 때 총 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd})`;
 }
 // 지표 카드 5개: 누르면 그 지표로 줄 세우기와 그래프가 바뀜
 function simCards(){
@@ -53,7 +53,7 @@ function simCards(){
 // 카드 아래 한 줄: 지금 N명의 구성
 function simExtra(){
   const N=S.sim.n, c=S.simRows[N-1].cum, M=S.data.profs.length; // 참여율 모수는 대상과 관계없이 등록 교수 전체
-  return `기초 ${c.basic} · 임상 ${c.clin} · 신임 ${c.nw} · 기금교수 ${c.fund} · 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd}) · 논문 ${c.np}편 · 참여율 70%를 맞출 의과학과 모수 ${Math.floor(N*10/7)}명 이하 (등록 교수 ${M}명이면 ${Math.round(N/M*100)}%)${c.miss?` · IF가 비어 있는 논문 ${c.miss}편은 0으로 셈`:''}`;
+  return `기초 ${c.basic} · 임상 ${c.clin} · 신임 ${c.nw} · 기금교수 ${c.fund} · 논문 ${c.np}편 · 참여율 70%를 맞출 의과학과 모수 ${Math.floor(N*10/7)}명 이하 (등록 교수 ${M}명이면 ${Math.round(N/M*100)}%)${c.miss?` · IF가 비어 있는 논문 ${c.miss}편은 0으로 셈`:''}`;
 }
 function simTable(){
   const N=S.sim.n, y=simYears();
