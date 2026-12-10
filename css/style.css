@@ -98,7 +98,7 @@ nav.cats button.promo-nav[aria-current="true"]{color:var(--navy)}
 .recap .tile span{font-size:13px;color:var(--mute)}
 .recap h3{font-size:16px;font-weight:700;margin:24px 0 8px}
 .sim-head{margin:18px 0 4px;font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.35;font-variant-numeric:tabular-nums}
-.simcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.simcards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
 .simcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;transition:border-color .15s}
 .simcard:hover{border-color:var(--navy)}
 .simcard[aria-pressed="true"]{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy) inset;background:var(--navy-soft)}
@@ -106,7 +106,8 @@ nav.cats button.promo-nav[aria-current="true"]{color:var(--navy)}
 .simcard[aria-pressed="true"] b{color:var(--navy)}
 .simcard span{font-size:12.5px;color:var(--mute)}
 .sim th.on{color:var(--navy)}
-@media (max-width:820px){.simcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.simcards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.simcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sim .slide{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:18px}
 .sim .slide label{font-weight:700}
 .sim .slide input{flex:1 1 200px;width:auto;padding:0;border:0;background:none;accent-color:var(--navy)}
