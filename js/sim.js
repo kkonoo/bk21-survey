@@ -8,8 +8,9 @@ const SIM_WHO=[['all','전체'],['senior','시니어만'],['new','신임만']];
 const SIM_MET=[
   ['paper','1인당 논문','편/년',2,(r,y)=>r.P.length/y,(c,y)=>c.np/c.n/y],
   ['ifs','1인당 IF 합','/년',1,(r,y)=>r.ifs/y,(c,y)=>c.ifs/c.n/y],
-  ['grant','1인당 연구비','백만원/년',0,(r,y)=>r.gr/1000/y,(c,y)=>c.gr/1000/c.n/y],
+  ['ifper','편당 IF','',2,r=>r.P.length?r.ifs/r.P.length:null,c=>c.np?c.ifs/c.np:null],
   ['stu','1인당 대학원생','명',2,r=>r.R.length,c=>c.ns/c.n],
+  ['grant','1인당 연구비','백만원/년',0,(r,y)=>r.gr/1000/y,(c,y)=>c.gr/1000/c.n/y],
   ['fwci','FWCI 평균','',2,r=>r.fw,c=>c.fwn?c.fws/c.fwn:null]];
 const thisMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const simFmt=(v,d)=>v===null||!isFinite(v)?'—':(Math.round(v*10**d)/10**d).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -40,12 +41,12 @@ function simRows(){
   });
   return rows;
 }
-// 맨 위 문장: {대상} X명 중 N명을 참여시킬 때 {지표} {값}
+// 맨 위 문장: {대상} X명 중 N명을 참여시킬 때 총 대학원생 수 (지표 값은 아래 카드에)
 function simHead(){
-  const N=S.sim.n, M=simMet(), c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
-  return `${who} ${S.simRows.length}명 중 ${N}명을 참여시킬 때 ${M[1]} ${simFmt(M[5](c,simYears()),M[3])}${M[2]?' '+M[2]:''}`;
+  const N=S.sim.n, c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
+  return `${who} ${S.simRows.length}명 중 ${N}명을 참여시킬 때 총 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd})`;
 }
-// 지표 카드 5개: 누르면 그 지표로 줄 세우기와 그래프가 바뀜
+// 지표 카드 6개: 누르면 그 지표로 줄 세우기와 그래프가 바뀜
 function simCards(){
   const c=S.simRows[S.sim.n-1].cum, y=simYears();
   return SIM_MET.map(x=>`<button class="simcard" data-simmet="${x[0]}" aria-pressed="${x[0]===S.sim.met}"><b>${simFmt(x[5](c,y),x[3])}</b><span>${x[1]}${x[2]?' ('+x[2]+')':''}</span></button>`).join('');
@@ -53,11 +54,11 @@ function simCards(){
 // 카드 아래 한 줄: 지금 N명의 구성
 function simExtra(){
   const N=S.sim.n, c=S.simRows[N-1].cum, M=S.data.profs.length; // 참여율 모수는 대상과 관계없이 등록 교수 전체
-  return `기초 ${c.basic} · 임상 ${c.clin} · 신임 ${c.nw} · 기금교수 ${c.fund} · 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd}) · 논문 ${c.np}편 · 참여율 70%를 맞출 의과학과 모수 ${Math.floor(N*10/7)}명 이하 (등록 교수 ${M}명이면 ${Math.round(N/M*100)}%)${c.miss?` · IF가 비어 있는 논문 ${c.miss}편은 0으로 셈`:''}`;
+  return `기초 ${c.basic} · 임상 ${c.clin} · 신임 ${c.nw} · 기금교수 ${c.fund} · 논문 ${c.np}편 · 참여율 70%를 맞출 의과학과 모수 ${Math.floor(N*10/7)}명 이하 (등록 교수 ${M}명이면 ${Math.round(N/M*100)}%)${c.miss?` · IF가 비어 있는 논문 ${c.miss}편은 0으로 셈`:''}`;
 }
 function simTable(){
   const N=S.sim.n, y=simYears();
-  return `<div class="tablebox"><table><thead><tr><th class="num">순위</th><th>교수</th><th>구분</th><th>직급</th>${SIM_MET.map(x=>`<th class="num${x[0]===S.sim.met?' on':''}">${x[0]==='fwci'?'FWCI':x[1].replace('1인당 ','')+(x[2]?' ('+x[2]+')':'')}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="tablebox"><table><thead><tr><th class="num">순위</th><th>교수</th><th>구분</th><th>직급</th>${SIM_MET.map(x=>`<th class="num${x[0]===S.sim.met?' on':''}">${x[0]==='fwci'?'FWCI':x[0]==='ifper'?'편당 IF':x[1].replace('1인당 ','')+(x[2]?' ('+x[2]+')':'')}</th>`).join('')}</tr></thead><tbody>
     ${S.simRows.map((r,k)=>`<tr class="click${k>=N?' out':''}${k===N-1?' cut':''}" data-simn="${k+1}" title="${esc(r.p.name)} 교수까지 참여"><td class="num">${k+1}</td><td>${esc(r.p.name)}${k>=N?' (제외)':''}${r.nw?' <span class="chip pre">신임</span>':''}</td><td>${esc(r.p.type||'')}</td><td>${esc(r.p.rank||'')}</td>
       ${SIM_MET.map(x=>`<td class="num">${simFmt(x[4](r,y),x[0]==='grant'?0:x[0]==='stu'?0:x[3])}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
@@ -107,5 +108,5 @@ function simPanel(){
     <div id="sim-chart" style="margin-top:12px">${simChart()}</div>
     <h3 style="margin:22px 0 10px;font-size:16px">실적 순위</h3>
     <div id="sim-tbl">${simTable()}</div>
-    <p class="msg" style="margin-top:12px">줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요. 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학·수료 중인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
+    <p class="msg" style="margin-top:12px">줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요. 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>편당 IF</b> IF 합 ÷ 논문 수 (논문 한 편의 평균 IF) · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학·수료 중인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
 }
