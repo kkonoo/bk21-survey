@@ -39,7 +39,7 @@ function adminHome(){
     <select id="exp-cat" aria-label="복사할 항목">${CATS.map(c=>`<option value="${c.key}" ${c.key===S.exportCat?'selected':''}>${c.name}</option>`).join('')}</select>
     <button class="btn" data-act="copy">표 복사</button></div>
     ${S.tsv?`<textarea class="tsv" id="tsv" readonly>${esc(S.tsv)}</textarea>`:''}
-  </div><div class="panel" style="margin-top:18px"><div class="head" style="margin-bottom:0;align-items:center"><div><h2 style="font-size:17px">참여 교수 시뮬레이션</h2><span class="msg">실적 순으로 줄 세워 몇 명까지 참여시킬 때 1인당 논문·IF·학생 수가 어떻게 되는지 봐요.</span></div><button class="btn primary" data-act="sim">열기</button></div></div>
+  </div>${formTablePanel()}<div class="panel" style="margin-top:18px"><div class="head" style="margin-bottom:0;align-items:center"><div><h2 style="font-size:17px">참여 교수 시뮬레이션</h2><span class="msg">실적 순으로 줄 세워 몇 명까지 참여시킬 때 1인당 논문·IF·학생 수가 어떻게 되는지 봐요.</span></div><button class="btn primary" data-act="sim">열기</button></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">실적 육각형 · 학과 결산</h2></div>
     <p class="msg">담당 교수가 <b>확인</b>한 실적만으로 ① 실적 육각형의 학과 기준(6개 축별 10·25·50·75·90% 값)과 ② 학과 결산(연도·학기별 건수와 상위 실적)을 만들어 게시합니다. 결산은 <b>교수 이름 없이</b> 모든 링크의 <b>학과 결산</b> 탭에 보이고, 논문 제목 등은 그대로 나와요. 학기 말 검토가 끝난 뒤 눌러 주세요. 마지막 게시: <b>${esc((S.data.bench||{}).at||'없음')}</b></p>
     <div class="export"><button class="btn primary" data-act="publish">집계 게시</button></div></div>`;

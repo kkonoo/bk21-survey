@@ -246,6 +246,10 @@ form.edit .ai-on{outline:2px solid var(--accent);outline-offset:1px}
 .inbox .more{margin-top:10px}
 .pbar{display:flex;align-items:center;gap:10px;min-width:150px}
 .pbar .prog{flex:1}
+.formtable{max-height:560px;overflow:auto}
+.formtable td{vertical-align:top}
+.formtable td.wide{white-space:normal;min-width:300px;max-width:420px}
+.formtable th{position:sticky;top:0}
 .ico{display:block}
 .prog{height:6px;background:var(--seg);border-radius:99px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--navy);border-radius:99px}
