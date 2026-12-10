@@ -129,6 +129,11 @@ nav.cats button.promo-nav[aria-current="true"]{color:var(--navy)}
 .rule{background:var(--sunk);border-radius:var(--r-sm);padding:12px 16px;color:var(--mute);font-size:13.5px;line-height:1.65;margin-bottom:18px}
 .rule b{color:var(--ink);font-weight:700}
 details.ex{margin-bottom:14px}
+.privacy{margin:-6px 0 12px}
+.privacy b{color:var(--ink);font-weight:600}
+details.ex>.rule{margin:8px 0 0}
+details.ex+details.ex{margin-top:-8px}
+.items>.item .review{border-top:0;padding-top:4px}
 details.ex summary{cursor:pointer;color:var(--navy);font-weight:600;font-size:14px;padding:4px 0}
 .item.ex{border-style:dashed;background:var(--sunk);margin-top:8px}
 .files{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;color:var(--mute)}
@@ -161,7 +166,20 @@ details.fold>.tablebox{margin-top:12px}
 .detail dd.none{color:var(--faint)}
 .item .meta{color:var(--mute);font-size:13.5px;display:flex;flex-wrap:wrap;gap:4px 14px}
 .item .meta .mono{font-family:var(--mono);font-size:12.5px}
-.item .acts{display:flex;gap:4px;align-items:flex-start}
+.item .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 6px;align-items:center}
+/* 목록: 카드 대신 얇은 선으로 나눈 줄 (예시·질문 칸은 상자 그대로) */
+.items{gap:0}
+.items>.item{border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0;background:none}
+.items>.item .t{font-size:16px}
+.items>.item .acts{align-self:start}
+.items>.item.ex,.items>.item.ask{border-radius:12px;padding:16px 18px;margin-top:10px;border-top:0}
+.items>.item.ex{border:1px dashed var(--line);background:var(--sunk)}
+.items>.item.ask{background:var(--accent-soft)}
+.items>form.edit{margin:10px 0}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;white-space:nowrap;color:var(--mute);margin-right:4px}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.st.ok{color:var(--ok)}
+.st.fix{color:var(--warn)}
 .chip{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:2px 8px;border-radius:6px;background:var(--sunk);color:var(--mute)}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
 .chip.fix{background:var(--warn-soft);color:var(--warn)}
