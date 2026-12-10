@@ -6,7 +6,7 @@
 const AI_MODEL='claude-opus-5-5', AI_SDK='https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@0.127.0/+esm', AI_KEY='bk21-ai-key';
 const aiKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return ''}};
 const setAiKey=k=>{try{k?localStorage.setItem(AI_KEY,k):localStorage.removeItem(AI_KEY)}catch(e){}};
-function aiBoxHTML(){return `<details class="aibox full"><summary>✨ 증빙 자료로 자동 채우기 (Claude)</summary>
+function aiBoxHTML(){return `<details class="aibox full"><summary>증빙 자료로 자동 채우기 (Claude)</summary>
   <label>자료 (PDF · 사진, 여러 개 가능)<input type="file" id="ai-files" multiple accept="application/pdf,image/*"></label>
   <label>메모 · 붙여 넣은 글 · 부탁 (없어도 돼요)<textarea id="ai-note" rows="3" placeholder="예: 우수성은 학생 교육 효과 위주로 / 수상명은 최우수 포스터상"></textarea></label>
   <label>내 Claude API 키<div class="row"><input type="password" id="ai-key" value="${esc(aiKey())}" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"><button type="button" class="btn" data-act="aikey-clear">지우기</button></div>
@@ -96,7 +96,7 @@ async function aiFill(){
     rows.forEach(r=>{if(!put(slots,r,1))later.push(r)});
     if(later.length){const sl=aiSlots(form,c);later.forEach(r=>put(sl,r,0))} // 바뀐 상태 보기·새 연도 칸에 다시
     if(!filled&&!fixed)return say(['자료에서 채우거나 고칠 내용을 찾지 못했어요.',why.trim()].filter(Boolean).join(' '),1);
-    say(`✨ ${[filled&&filled+'칸 채움',fixed&&fixed+'칸 고침'].filter(Boolean).join(' · ')} (주황 테두리) — 저장 전에 꼭 확인해 주세요.${why.trim()?' '+why.trim():''}`);
+    say(`${[filled&&filled+'칸 채움',fixed&&fixed+'칸 고침'].filter(Boolean).join(' · ')} (주황 테두리) — 저장 전에 꼭 확인해 주세요.${why.trim()?' '+why.trim():''}`);
   }catch(e){say('자동 채우기를 못 했어요: '+e.message,1)}
   finally{btn.disabled=false}
 }

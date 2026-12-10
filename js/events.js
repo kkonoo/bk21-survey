@@ -5,6 +5,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,tr.click'); if(!b) return;
   if(b.dataset.role){S.role=b.dataset.role;S.open=null;S.cat='home';S.editing=null;S.tsv='';await refresh();return}
   if(b.dataset.cat){S.cat=b.dataset.cat;S.editing=null;render();return}
+  if(b.dataset.more){const id=b.dataset.more;S.more.has(id)?S.more.delete(id):S.more.add(id);render();return}
   if(b.dataset.goto){S.cat=b.dataset.goto;render();return}
   if(b.dataset.simn){S.sim.n=+b.dataset.simn;simUpdate();return}
   if(b.dataset.open&&!e.target.closest('select')){S.open=b.dataset.open;S.cat='home';if(S.role==='rev'){S.busy=true;render();try{await loadProf(S.open)}catch(er){fail(er)}S.busy=false}render();return}

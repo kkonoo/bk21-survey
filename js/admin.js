@@ -7,12 +7,17 @@ function adminHome(){
   const rows=P.map(p=>{const st=stats(p);return `<tr class="click" data-open="${p.id}">
     <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}</td>
     <td><select data-assign="${p.id}" aria-label="${esc(p.name)} 담당 교수"><option value="">미배정</option>${S.data.reviewers.map(r=>`<option value="${r.id}" ${r.id===p.rev?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td>
-    <td class="num">${st.done}/${CATS.length}</td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
+    <td><span class="pbar"><span class="prog"><i style="width:${st.done/CATS.length*100}%"></i></span><span class="num">${st.done}/${CATS.length}</span></span></td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
     <td><button class="btn ghost sm" data-delprof="${p.id}">삭제</button></td></tr>`}).join('');
-  const tot=P.reduce((a,p)=>a+stats(p).done,0), all=P.length*CATS.length;
-  return `<div class="head"><h2>전체 진행 현황</h2><span class="msg">항목 확인 완료 ${tot} / ${all} · <span class="due">마감 ${esc(S.data.deadline)}</span></span></div>
-  <div class="prog" style="margin-bottom:14px"><i style="width:${tot/all*100}%"></i></div>
-  <details class="fold" ${fold('prog')}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
+  const tot=P.reduce((a,p)=>a+stats(p).done,0), all=P.length*CATS.length, wait=P.reduce((a,p)=>{const s=stats(p);return a+s.n-s.ok-s.fix},0);
+  return `<div class="head"><h2>전체 진행 현황</h2></div>
+  <div class="kpis">
+    <div><b>${P.length}명</b><span>참여 교수</span></div>
+    <div><b>${Math.round(tot/all*100)}%</b><span>항목 확인 완료 ${tot} / ${all}</span></div>
+    <div><b>${wait}건</b><span>담당 교수 확인 대기</span></div>
+    ${ddayTile()}
+  </div>
+  <details class="fold" data-fold="prog" ${S.fold.prog===false?'':'open'}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
   <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th>재학·수료생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
   <div class="panel" style="margin-top:18px"><div class="head" style="margin-bottom:0;align-items:center"><div><h2 style="font-size:17px">참여 교수 시뮬레이션</h2><span class="msg">실적 순으로 줄 세워 몇 명까지 참여시킬 때 1인당 논문·IF·학생 수가 어떻게 되는지 봐요.</span></div><button class="btn primary" data-act="sim">열기</button></div></div>
   ${adminQPanel()}
