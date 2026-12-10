@@ -1,9 +1,9 @@
 // 참여 교수 시뮬레이션 (관리자 취합·분석 탭): 고른 지표 순으로 줄 세워 위에서 N명까지 참여시킬 때의 1인당 실적
 /* ===== 참여 교수 시뮬레이션 ===== */
 // 논문은 기간 안에 게재된 것 전체 (담당 교수 확인 여부와 관계없이). 참여 교수끼리 함께 쓴 논문·공동지도 학생은 한 번만 센다
-S.sim={n:0,who:'all',met:'paper',ifk:'',from:'2021-01',to:''};
-// 대상: 전체 / 시니어(신임 아님)만 / 신임만 [값, 이름]
-const SIM_WHO=[['all','전체'],['senior','시니어만'],['new','신임만']];
+S.sim={n:0,who:'all',met:'paper',ifk:'',from:'2021-01',to:'',pick:new Set(),miss:[]};
+// 대상: 전체 / 시니어(신임 아님)만 / 신임만 / 붙여 넣은 명단 [값, 이름]
+const SIM_WHO=[['all','전체'],['senior','시니어만'],['new','신임만'],['pick','명단으로']];
 // 지표: [키, 이름, 단위, 소수 자리, 교수 한 명의 값(줄 세우기), 1위부터 n명까지 참여할 때의 1인당 값]
 const SIM_MET=[
   ['paper','1인당 논문','편/년',2,(r,y)=>r.P.length/y,(c,y)=>c.np/c.n/y],
@@ -28,7 +28,8 @@ function simRows(){
     const W=P.filter(x=>x.w!==null);return {p,P,R,gr,ifs:P.reduce((s,x)=>s+x.v,0),nw:isNew(p),fund:/^기금교수/.test(p.rank||''),fw:W.length?W.reduce((s,x)=>s+x.w,0)/W.length:null};
   });
   rows.forEach(r=>r.val=M[4](r,y));
-  rows.sort((a,b)=>(b.val??-1)-(a.val??-1)||b.ifs-a.ifs||a.p.name.localeCompare(b.p.name,'ko'));
+  const pk=r=>m.who==='pick'&&m.pick.has(r.p.id)?1:0; // 명단으로: 명단에 든 교수를 위로
+  rows.sort((a,b)=>pk(b)-pk(a)||(b.val??-1)-(a.val??-1)||b.ifs-a.ifs||a.p.name.localeCompare(b.p.name,'ko'));
   // 1위부터 k명까지 참여할 때의 누적값
   const sp=new Set(), ss=new Set(), c={ifs:0,miss:0,ms:0,phd:0,basic:0,clin:0,nw:0,fund:0,fws:0,fwn:0,gr:0};
   rows.forEach((r,k)=>{
@@ -44,7 +45,7 @@ function simRows(){
 // 맨 위 문장: {대상} X명 중 N명을 참여시킬 때 총 대학원생 수 (지표 값은 아래 카드에)
 function simHead(){
   const N=S.sim.n, c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
-  return `${who} ${S.simRows.length}명 중 ${N}명을 참여시킬 때 총 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd})`;
+  return `${S.sim.who==='pick'?'명단':who+' '+S.simRows.length+'명 중'} ${N}명을 참여시킬 때 총 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd})`;
 }
 // 지표 카드 6개: 누르면 그 지표로 줄 세우기와 그래프가 바뀜
 function simCards(){
@@ -59,7 +60,7 @@ function simExtra(){
 function simTable(){
   const N=S.sim.n, y=simYears();
   return `<div class="tablebox"><table><thead><tr><th class="num">순위</th><th>교수</th><th>구분</th><th>직급</th>${SIM_MET.map(x=>`<th class="num${x[0]===S.sim.met?' on':''}">${x[0]==='fwci'?'FWCI':x[0]==='ifper'?'편당 IF':x[1].replace('1인당 ','')+(x[2]?' ('+x[2]+')':'')}</th>`).join('')}</tr></thead><tbody>
-    ${S.simRows.map((r,k)=>`<tr class="click${k>=N?' out':''}${k===N-1?' cut':''}" data-simn="${k+1}" title="${esc(r.p.name)} 교수까지 참여"><td class="num">${k+1}</td><td>${esc(r.p.name)}${k>=N?' (제외)':''}${r.nw?' <span class="chip pre">신임</span>':''}</td><td>${esc(r.p.type||'')}</td><td>${esc(r.p.rank||'')}</td>
+    ${S.simRows.map((r,k)=>`<tr class="click${k>=N?' out':''}${k===N-1?' cut':''}" ${S.sim.who==='pick'?`data-simpick="${r.p.id}" title="${esc(r.p.name)} 교수 ${k<N?'빼기':'넣기'}"`:`data-simn="${k+1}" title="${esc(r.p.name)} 교수까지 참여"`}><td class="num">${k+1}</td><td>${esc(r.p.name)}${k>=N?' (제외)':''}${r.nw?' <span class="chip pre">신임</span>':''}</td><td>${esc(r.p.type||'')}</td><td>${esc(r.p.rank||'')}</td>
       ${SIM_MET.map(x=>`<td class="num">${simFmt(x[4](r,y),x[0]==='grant'?0:x[0]==='stu'?0:x[3])}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -92,21 +93,32 @@ function simUpdate(){$('#sim-n').value=S.sim.n;$('#sim-nv').textContent=S.sim.n+
 function simPanel(){
   const m=S.sim; if(!S.data.profs.length) return '';
   if(!m.ifk)m.ifk=S.data.jcrBase?'cur':'pub'; if(!m.from)m.from='2021-01'; if(!m.to)m.to=thisMonth();
-  S.simRows=simRows(); const M=S.simRows.length; m.n=Math.min(M,Math.max(1,m.n||M));
+  S.simRows=simRows(); const M=S.simRows.length, P=m.who==='pick'; m.n=P?S.simRows.filter(r=>m.pick.has(r.p.id)).length:Math.min(M,Math.max(1,m.n||M));
   const opt=(k,v,l)=>`<option value="${v}" ${v===m[k]?'selected':''}>${l}</option>`;
   const top=`<div class="head" style="align-items:center"><h2 style="font-size:17px">참여 교수 시뮬레이션</h2>
       <div class="seg" role="group" aria-label="대상">${SIM_WHO.map(([v,l])=>`<button data-simwho="${v}" aria-pressed="${v===m.who}">${l}</button>`).join('')}</div></div>
     <div class="export" style="margin-top:0"><label class="msg" for="sim-ifk">IF</label><select id="sim-ifk">${opt('ifk','cur','기준 연도 JCR'+(S.data.jcrBase?' ('+esc(S.data.jcrBase)+')':''))}${opt('ifk','pub','출판 당시 JCR')}</select>
       <span class="msg">실적 기간</span><input type="month" id="sim-from" value="${esc(m.from)}" style="width:auto" aria-label="실적 기간 시작 월"><span>~</span><input type="month" id="sim-to" value="${esc(m.to)}" style="width:auto" aria-label="실적 기간 끝 월"></div>`;
+  const pickBox=P?`<div class="pickbox"><label class="msg" for="sim-picktext">참여시킬 교수 명단</label><textarea id="sim-picktext" placeholder="예: 홍길동, 김철수&#10;이름을 줄이나 쉼표로 나눠 붙여 넣어 주세요">${esc(S.simRows.filter(r=>m.pick.has(r.p.id)).map(r=>r.p.name).join(', '))}</textarea>
+      <div class="export" style="margin-top:8px"><button class="btn primary" data-act="simpick">명단 적용</button><span class="msg">아래 순위표에서 줄을 눌러 넣고 뺄 수도 있어요.</span>${m.miss.length?`<span class="msg err">못 찾은 이름: ${esc(m.miss.join(', '))}</span>`:''}</div></div>`:'';
   if(!M) return `<div class="panel sim" style="margin-top:18px">${top}<div class="empty" style="margin-top:16px">해당하는 교수가 없어요.</div></div>`;
+  if(P&&!m.n) return `<div class="panel sim" style="margin-top:18px">${top}${pickBox}<div class="empty" style="margin-top:16px">명단에 교수를 넣으면 계산해요.</div><h3 style="margin:22px 0 10px;font-size:16px">교수 목록</h3><div id="sim-tbl">${simTable()}</div></div>`;
   return `<div class="panel sim" style="margin-top:18px">${top}
-    <h3 class="sim-head" id="sim-head">${simHead()}</h3>
-    <p class="msg">고른 지표 순으로 위에서부터 참여시킬 때의 값이에요. 카드를 누르면 그 지표로 줄 세우기와 그래프가 바뀌어요.</p>
+    ${pickBox}<h3 class="sim-head" id="sim-head">${simHead()}</h3>
+    <p class="msg">${P?'명단에 든 교수만 참여시킬 때의 값이에요. 카드를 누르면 그 지표로 순위표와 그래프가 바뀌어요.':'고른 지표 순으로 위에서부터 참여시킬 때의 값이에요. 카드를 누르면 그 지표로 줄 세우기와 그래프가 바뀌어요.'}</p>
     <div class="simcards" id="sim-cards">${simCards()}</div>
-    <div class="slide"><label for="sim-n">참여 교수</label><input type="range" id="sim-n" min="1" max="${M}" value="${m.n}"><b id="sim-nv">${m.n}명</b><span class="msg">/ ${M}명</span></div>
+    ${P?'':`<div class="slide"><label for="sim-n">참여 교수</label><input type="range" id="sim-n" min="1" max="${M}" value="${m.n}"><b id="sim-nv">${m.n}명</b><span class="msg">/ ${M}명</span></div>`}
     <p class="msg" id="sim-extra">${simExtra()}</p>
-    <div id="sim-chart" style="margin-top:12px">${simChart()}</div>
+    ${P?'':`<div id="sim-chart" style="margin-top:12px">${simChart()}</div>`}
     <h3 style="margin:22px 0 10px;font-size:16px">실적 순위</h3>
     <div id="sim-tbl">${simTable()}</div>
-    <p class="msg" style="margin-top:12px">줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요. 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>편당 IF</b> IF 합 ÷ 논문 수 (논문 한 편의 평균 IF) · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학·수료 중인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
+    <p class="msg" style="margin-top:12px">${P?'줄을 누르면 그 교수를 명단에 넣거나 빼요.':'줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요.'} 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>편당 IF</b> IF 합 ÷ 논문 수 (논문 한 편의 평균 IF) · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학·수료 중인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>명단으로</b> 붙여 넣은 이름과 등록된 교수 이름이 똑같아야 들어가요 ('교수', '교수님'은 떼고 맞춤) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
+}
+// 명단 적용: 붙여 넣은 이름을 등록된 교수와 맞춤 (같은 이름이 둘이면 둘 다 들어감)
+function simPickApply(){
+  const names=$('#sim-picktext').value.split(/[\s,;\/·]+/).map(x=>x.replace(/교수님?$/,'').trim()).filter(Boolean);
+  const ids=new Set(), miss=[];
+  names.forEach(n=>{const ps=S.data.profs.filter(p=>p.name===n);if(ps.length)ps.forEach(p=>ids.add(p.id));else if(!miss.includes(n))miss.push(n)});
+  S.sim.pick=ids; S.sim.miss=miss; render();
+  toast(`${ids.size}명을 명단에 넣었어요`+(miss.length?` · 못 찾은 이름 ${miss.length}개`:''));
 }

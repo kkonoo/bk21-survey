@@ -10,6 +10,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.goto){S.cat=b.dataset.goto;render();return}
   if(b.dataset.simmet){S.sim.met=b.dataset.simmet;render();return}
   if(b.dataset.simwho){S.sim.who=b.dataset.simwho;S.sim.n=0;render();return} // 대상을 바꾸면 그 대상 전원 참여부터
+  if(b.dataset.simpick){const id=b.dataset.simpick;S.sim.pick.has(id)?S.sim.pick.delete(id):S.sim.pick.add(id);S.sim.miss=[];render();return}
   if(b.dataset.simn){S.sim.n=+b.dataset.simn;simUpdate();return}
   if(b.dataset.open&&!e.target.closest('select')){S.open=b.dataset.open;S.cat='home';if(S.role==='rev'){S.busy=true;render();try{await loadProf(S.open)}catch(er){fail(er)}S.busy=false}render();return}
   const pid=curPid();
@@ -51,6 +52,7 @@ document.addEventListener('click',async e=>{
   if(act==='aifill') await aiFill();
   if(act==='aikey-clear'){setAiKey('');$('#ai-key').value='';toast('API 키를 지웠어요')}
   if(act==='xlsx') exportXlsx();
+  if(act==='simpick') simPickApply();
   if(act==='formcopy') await formCopy();
   if(act==='copy'){S.exportCat=$('#exp-cat').value;S.tsv=catRows(S.exportCat).map(r=>r.map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');render();
     try{await navigator.clipboard.writeText(S.tsv);toast('복사했어요. 엑셀에 붙여 넣으세요')}catch(_){const t=$('#tsv');t.focus();t.select();toast('아래 내용을 선택해 복사해 주세요')}}
