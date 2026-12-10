@@ -3,21 +3,18 @@ S.fold={}; // 관리자 화면의 접는 칸 (data-fold 이름 → 펼침 여부
 const fold=k=>`data-fold="${k}" ${S.fold[k]?'open':''}`;
 function adminHome(){
   const P=S.data.profs;
-  if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${linkPanel()}${setupPanels()}`;
+  if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${seedPanel()}${linkPanel()}${setupPanels()}`;
   const rows=P.map(p=>{const st=stats(p);return `<tr class="click" data-open="${p.id}">
     <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}</td>
     <td><select data-assign="${p.id}" aria-label="${esc(p.name)} 담당 교수"><option value="">미배정</option>${S.data.reviewers.map(r=>`<option value="${r.id}" ${r.id===p.rev?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td>
-    <td class="num">${st.done}/${CATS.length}</td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
+    <td><span class="pbar"><span class="prog"><i style="width:${st.done/CATS.length*100}%"></i></span><span class="num">${st.done}/${CATS.length}</span></span></td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
     <td><button class="btn ghost sm" data-delprof="${p.id}">삭제</button></td></tr>`}).join('');
-  const tot=P.reduce((a,p)=>a+stats(p).done,0), all=P.length*CATS.length;
-  return `<div class="head"><h2>전체 진행 현황</h2><span class="msg">항목 확인 완료 ${tot} / ${all} · <span class="due">마감 ${esc(S.data.deadline)}</span></span></div>
-  <div class="prog" style="margin-bottom:14px"><i style="width:${tot/all*100}%"></i></div>
-  <details class="fold" ${fold('prog')}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
-  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th>재학·수료생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
-  <div class="panel" style="margin-top:18px"><div class="head" style="margin-bottom:0;align-items:center"><div><h2 style="font-size:17px">참여 교수 시뮬레이션</h2><span class="msg">실적 순으로 줄 세워 몇 명까지 참여시킬 때 1인당 논문·IF·학생 수가 어떻게 되는지 봐요.</span></div><button class="btn primary" data-act="sim">열기</button></div></div>
-  ${adminQPanel()}
-  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">교수 추가</h2></div>
-    <p class="msg">추가하면 그 교수님의 개인 링크도 함께 만들어져요. 담당 교수는 위 표에서 나중에 바꿀 수 있어요.</p>
+  const tot=P.reduce((a,p)=>a+stats(p).done,0), all=P.length*CATS.length, wait=P.reduce((a,p)=>{const s=stats(p);return a+s.n-s.ok-s.fix},0);
+  const T=S.adminTab||'prog';
+  const tabs=[['prog','진행 현황'],['people','교수·권한'],['out','취합·분석'],['data','자료·설정']];
+  const sub=`<div class="seg sub" role="group" aria-label="관리자 화면">${tabs.map(t=>`<button data-admtab="${t[0]}" aria-pressed="${t[0]===T}">${t[1]}</button>`).join('')}</div>`;
+  if(T==='people') return sub+`<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">교수 추가</h2></div>
+    <p class="msg">추가하면 그 교수님의 개인 링크도 함께 만들어져요. 담당 교수는 진행 현황 표에서 나중에 바꿀 수 있어요.</p>
     <div class="export"><input id="np-name" placeholder="이름" style="max-width:120px" aria-label="교수 이름">
       <select id="np-type" aria-label="기초/임상"><option>기초</option><option>임상</option></select>
       <select id="np-rank" aria-label="직급"><option value="">직급</option>${RANKS.map(r=>`<option>${r}</option>`).join('')}</select>
@@ -26,15 +23,15 @@ function adminHome(){
       <button class="btn primary" data-act="addprof">추가</button></div></div>
   ${linkPanel()}
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">담당 교수</h2></div>
-    <p class="msg">담당 교수 권한을 주면 그 교수님 개인 링크에 "담당 교수 검토" 화면이 생겨요. 권한을 해제하면 맡던 교수님들은 미배정이 되니, 위 표에서 다시 배정해 주세요.</p>
+    <p class="msg">담당 교수 권한을 주면 그 교수님 개인 링크에 "담당 교수 검토" 화면이 생겨요. 권한을 해제하면 맡던 교수님들은 미배정이 되니, 진행 현황 표에서 다시 배정해 주세요.</p>
     <div class="tablebox"><table><thead><tr><th>이름</th><th>맡은 교수</th><th></th></tr></thead><tbody>${S.data.reviewers.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${P.filter(p=>p.rev===r.id).length}명</td><td><button class="btn ghost sm" data-revoke="${r.id}">권한 해제</button></td></tr>`).join('')||'<tr><td colspan="3">없음</td></tr>'}</tbody></table></div>
     <div class="export" style="margin-top:12px"><select id="gr-prof" aria-label="담당 교수 권한을 줄 교수"><option value="">교수 선택</option>${P.filter(p=>!S.data.reviewers.some(r=>r.name===p.name)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
       <button class="btn" data-act="grantrev">담당 교수 권한 주기</button></div>
     <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">담당 교수 일괄 배정</summary>
       <p class="msg">한 줄에 한 분씩 <b>담당 교수: 교수, 교수, …</b> 로 적고 적용을 누르세요. 적힌 교수님만 바뀌고, 나머지는 그대로예요.</p>
       <textarea id="ba-text" placeholder="김○○: 홍길동, 김철수, 이영희&#10;박○○: 최민수, 정수진" style="min-height:150px"></textarea>
-      <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details></div>
-  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">취합</h2></div>
+      <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details></div>`;
+  if(T==='out') return sub+`<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">취합</h2></div>
     <p class="msg">엑셀 파일은 항목별 시트로 나뉘어 내려받아집니다. 표 복사는 한 항목을 엑셀에 바로 붙여 넣을 때 쓰세요.</p>
     <div class="export"><span class="msg">기간</span><input type="month" id="rg-from" value="${esc(S.range.from)}" style="width:auto" aria-label="시작 월"><span>~</span><input type="month" id="rg-to" value="${esc(S.range.to)}" style="width:auto" aria-label="끝 월">
       <span class="msg">비우면 전체. 논문은 게재연월, 연구비는 수행기간이 겹치는 과제, 명단은 그 기간에 재학·재직한 사람이 들어가요. 날짜가 비어 있는 항목은 늘 포함돼요.</span></div>
@@ -42,10 +39,22 @@ function adminHome(){
     <select id="exp-cat" aria-label="복사할 항목">${CATS.map(c=>`<option value="${c.key}" ${c.key===S.exportCat?'selected':''}>${c.name}</option>`).join('')}</select>
     <button class="btn" data-act="copy">표 복사</button></div>
     ${S.tsv?`<textarea class="tsv" id="tsv" readonly>${esc(S.tsv)}</textarea>`:''}
-  </div>
+  </div><div class="panel" style="margin-top:18px"><div class="head" style="margin-bottom:0;align-items:center"><div><h2 style="font-size:17px">참여 교수 시뮬레이션</h2><span class="msg">실적 순으로 줄 세워 몇 명까지 참여시킬 때 1인당 논문·IF·학생 수가 어떻게 되는지 봐요.</span></div><button class="btn primary" data-act="sim">열기</button></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">실적 육각형 · 학과 결산</h2></div>
     <p class="msg">담당 교수가 <b>확인</b>한 실적만으로 ① 실적 육각형의 학과 기준(6개 축별 10·25·50·75·90% 값)과 ② 학과 결산(연도·학기별 건수와 상위 실적)을 만들어 게시합니다. 결산은 <b>교수 이름 없이</b> 모든 링크의 <b>학과 결산</b> 탭에 보이고, 논문 제목 등은 그대로 나와요. 학기 말 검토가 끝난 뒤 눌러 주세요. 마지막 게시: <b>${esc((S.data.bench||{}).at||'없음')}</b></p>
-    <div class="export"><button class="btn primary" data-act="publish">집계 게시</button></div></div>${setupPanels()}`;
+    <div class="export"><button class="btn primary" data-act="publish">집계 게시</button></div></div>`;
+  if(T==='data') return sub+setupPanels();
+  return sub+`<div class="head"><h2>전체 진행 현황</h2></div>
+  <div class="kpis">
+    <div><b>${P.length}명</b><span>참여 교수</span></div>
+    <div><b>${Math.round(tot/all*100)}%</b><span>항목 확인 완료 ${tot} / ${all}</span></div>
+    <div><b>${wait}건</b><span>담당 교수 확인 대기</span></div>
+    ${ddayTile()}
+  </div>
+  <details class="fold" data-fold="prog" ${S.fold.prog===false?'':'open'}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
+  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th>재학·수료생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
+  
+  ${adminQPanel()}`;
 }
 function linkPanel(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">개인 링크 · 관리자 권한</h2></div>
@@ -57,6 +66,9 @@ function linkPanel(){
       <select id="nk-role" aria-label="새 링크 권한"><option value="admin">관리자 (전체 보기·취합·링크 관리)</option>${S.data.profs.map(p=>`<option value="${p.id}">${esc(p.name)} 교수님 대신 입력</option>`).join('')}</select>
       <button class="btn" data-act="newkey">링크 만들기</button></div></div>`;
 }
+const seedPanel=()=>`  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
+    <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
+    <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>`;
 function setupPanels(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">마감일</h2></div>
     <div class="export"><input id="deadline" value="${esc(S.data.deadline)}" style="max-width:240px" aria-label="마감일"><button class="btn" data-act="deadline">저장</button></div></div>
@@ -70,9 +82,6 @@ function setupPanels(){
     <div class="export"><span class="msg">기준 연도 JCR</span><select id="jcr-base" style="width:auto" aria-label="기준 연도 JCR"><option value="">선택</option>${S.data.jcrYears.slice().sort().reverse().map(y=>`<option ${String(y)===String(S.data.jcrBase)?'selected':''}>${y}</option>`).join('')}</select>
       <button class="btn" data-act="jcrfill">논문 IF·JCR 채우기</button></div><p class="msg" id="jcr-msg"></p></div>
   ${svPanel()}
-  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
-    <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
-    <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">지도학생 명단 추가</h2></div>
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
