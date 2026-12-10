@@ -50,6 +50,7 @@ document.addEventListener('click',async e=>{
   if(act==='aifill') await aiFill();
   if(act==='aikey-clear'){setAiKey('');$('#ai-key').value='';toast('API 키를 지웠어요')}
   if(act==='xlsx') exportXlsx();
+  if(act==='formcopy') await formCopy();
   if(act==='copy'){S.exportCat=$('#exp-cat').value;S.tsv=catRows(S.exportCat).map(r=>r.map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');render();
     try{await navigator.clipboard.writeText(S.tsv);toast('복사했어요. 엑셀에 붙여 넣으세요')}catch(_){const t=$('#tsv');t.focus();t.select();toast('아래 내용을 선택해 복사해 주세요')}}
   if(act==='seed') await seedImport();
@@ -90,7 +91,8 @@ document.addEventListener('change',async e=>{
   if(t.name==='degree'&&t.form&&t.form.elements.status){const st=t.form.elements.status,cur=st.value;st.innerHTML='<option value="">선택</option>'+STATUS_OF(t.value).map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('');return}
   if(t.id==='jcr-base'){try{await db.doc('config/app').set({jcrBase:t.value},{merge:true});S.data.jcrBase=t.value;toast(t.value?`기준 연도를 ${t.value} JCR로 정했어요. "논문 IF·JCR 채우기"를 누르면 반영돼요`:'기준 연도를 지웠어요',4000)}catch(er){fail(er)}return}
   if(t.id==='filepick'){const f=t.files[0];if(f&&S.attachFor)await uploadFile(S.attachFor,f);return}
-  if(t.id==='rg-from'||t.id==='rg-to'){S.range[t.id==='rg-from'?'from':'to']=t.value;S.tsv='';return}
+  if(t.id==='rg-from'||t.id==='rg-to'){S.range[t.id==='rg-from'?'from':'to']=t.value;S.tsv='';render();return}
+  if(t.id==='form-tab'){S.formTab=t.value;render();return}
   if(t.id==='top-pick'){const i=S.data.items.find(x=>x.id===t.value);if(!i)return;const f=i.f,el=t.closest('form').elements;
     const type=i.cat==='paper'?'논문':({등록특허:'특허',기술이전:'기술이전',저서:'저서',북챕터:'북챕터'}[f.kind]||'기타');
     const out=i.cat==='paper'?[f.title,f.journal&&(f.journal+(f.ym?' ('+f.ym+')':'')),f.vol,f.pages,f.doi&&('DOI '+f.doi)].filter(Boolean).join('. '):[f.kind,f.title,f.country,f.number].filter(Boolean).join(' · ');
