@@ -8,6 +8,8 @@ document.addEventListener('click',async e=>{
   if(b.dataset.more){const id=b.dataset.more;S.more.has(id)?S.more.delete(id):S.more.add(id);render();return}
   if(b.dataset.admtab){S.adminTab=b.dataset.admtab;S.tsv='';render();return}
   if(b.dataset.goto){S.cat=b.dataset.goto;render();return}
+  if(b.dataset.simmet){S.sim.met=b.dataset.simmet;render();return}
+  if(b.dataset.simwho){S.sim.who=b.dataset.simwho;S.sim.n=0;render();return} // 대상을 바꾸면 그 대상 전원 참여부터
   if(b.dataset.simn){S.sim.n=+b.dataset.simn;simUpdate();return}
   if(b.dataset.open&&!e.target.closest('select')){S.open=b.dataset.open;S.cat='home';if(S.role==='rev'){S.busy=true;render();try{await loadProf(S.open)}catch(er){fail(er)}S.busy=false}render();return}
   const pid=curPid();
@@ -41,8 +43,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.copy){try{await navigator.clipboard.writeText(b.dataset.copy);toast('링크를 복사했어요')}catch(_){toast('링크 칸을 눌러 선택한 뒤 복사해 주세요')}return}
   if(act==='refresh') await refresh();
   if(act==='theme'){const t=curTheme()==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(er){}render()}
-  if(act==='back'){S.open=null;S.cat='home';S.editing=null;S.adminView='';await refresh()}
-  if(act==='sim'){S.adminView='sim';render();scrollTo(0,0)}
+  if(act==='back'){S.open=null;S.cat='home';S.editing=null;await refresh()}
   if(act==='add'){S.editing='new';render();const f=document.querySelector('form.edit input,form.edit select');f&&f.focus()}
   if(act==='cancel'){S.editing=null;render()}
   if(act==='done'){const v=(prof(pid).done||{})[S.cat]?0:1;try{await touchProf(pid,{['done.'+S.cat]:v});toast(v?CAT[S.cat].name+' 확인 완료':'확인 완료를 취소했어요')}catch(er){fail(er)} render()}
@@ -85,7 +86,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='flt'){S.filterFix=t.checked;render();return}
   if(t.id==='recap-p'){S.recapP=t.value;render();return}
   if(t.id==='sv-yr'){S.svYr=t.value;return}
-  if(/^sim-(who|sort|ifk|from|to)$/.test(t.id)){S.sim[t.id.slice(4)]=t.value;if(t.id==='sim-who')S.sim.n=0;render();return} // 대상을 바꾸면 그 대상 전원 참여부터
+  if(/^sim-(ifk|from|to)$/.test(t.id)){S.sim[t.id.slice(4)]=t.value;render();return}
   if((t.name==='start'||t.name==='end')&&t.form&&t.form.querySelector('[data-years]')){const box=t.form.querySelector('[data-years]'),k=box.dataset.years,cur={};
     box.querySelectorAll('input').forEach(x=>{if(x.value.trim())cur[x.name.slice(k.length+1)]=x.value.trim()});box.innerHTML=yearBoxes(k,{start:t.form.elements.start.value,end:t.form.elements.end.value},cur);return}
   if(t.name==='degree'&&t.form&&t.form.elements.status){const st=t.form.elements.status,cur=st.value;st.innerHTML='<option value="">선택</option>'+STATUS_OF(t.value).map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('');return}
@@ -105,7 +106,6 @@ document.addEventListener('change',async e=>{
   if(t.name&&t.closest('.checks')){const box=t.closest('.checks');const fd=CAT[box.closest('form').dataset.cat].fields.find(f=>f.k===t.name);
     if(fd.max&&box.querySelectorAll('input:checked').length>fd.max){t.checked=false;toast(`최대 ${fd.max}개까지 고를 수 있어요`)}}
 });
-document.addEventListener('pointermove',e=>{if(S.simHov!==null||(e.target.closest&&e.target.closest('.sch svg')))simHover(e.target.closest&&e.target.closest('.sch svg'),e)});
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.fold;if(k)S.fold[k]=e.target.open},true);
 document.addEventListener('input',e=>{
   if(e.target.id==='ai-key')setAiKey(e.target.value.trim());

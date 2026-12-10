@@ -17,7 +17,7 @@ function render(){
   if(S.role==='board'){app.innerHTML=boardView();return}
   if(S.role==='prof'){ if(!prof(S.me.prof)){app.innerHTML='<div class="empty">교수 정보를 찾지 못했어요. BK 사무국에 알려 주세요.</div>';return} app.innerHTML=profView(S.me.prof,'prof'); }
   else if(S.role==='rev') app.innerHTML=S.open?backBar()+profView(S.open,'rev'):revHome();
-  else app.innerHTML=S.open?backBar()+profView(S.open,'admin'):S.adminView==='sim'?backBar()+simView():adminHome();
+  else app.innerHTML=S.open?backBar()+profView(S.open,'admin'):adminHome();
 }
 // 선 아이콘 (글자색을 따라감)
 const svgI=d=>`<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
