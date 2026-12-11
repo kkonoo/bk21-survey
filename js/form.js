@@ -44,6 +44,7 @@ function detailHTML(i,c){ // 입력한 모든 칸을 라벨과 함께 (빈 칸�
 function itemHTML(i,c,mode){
   const chips=(c.chips(i.f)||[]).filter(Boolean);
   if(i.pre) chips.unshift(['pre','1차조사']);
+  if(i.by==='admin') chips.unshift(['pre','사무국 입력']);
   const rv=i.rv.s==='ok'?['ok','확인됨']:i.rv.s==='fix'?['fix','수정 요청']:['','검토 전'];
   const meta=c.meta(i.f).filter(Boolean).map(m=>`<span class="${/^DOI/.test(m)?'mono':''}">${esc(m)}</span>`).join('');
   const open=S.expanded.has(i.id);

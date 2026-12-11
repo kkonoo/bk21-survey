@@ -132,7 +132,7 @@ document.addEventListener('submit',async e=>{
   try{
     if(form.dataset.id){const it=S.data.items.find(x=>x.id===form.dataset.id);const upd={f,updatedAt:TS()};if(it.rv.s==='fix')upd.rv={s:'none',c:''};if(form.elements.__memo)upd.memo=form.elements.__memo.value.trim();
       await db.doc('items/'+it.id).update(upd);it.f=f;if(upd.rv)it.rv=upd.rv;if('memo' in upd)it.memo=upd.memo}
-    else{const x={prof:pid,cat:c.key,pre:0,f,memo:'',rv:{s:'none',c:''},updatedAt:TS()};const ref=await db.collection('items').add(x);S.data.items.push(Object.assign({id:ref.id},x))}
+    else{const x={prof:pid,cat:c.key,pre:0,f,memo:'',rv:{s:'none',c:''},updatedAt:TS()};if(S.role==='admin')x.by='admin'; /* 사무국이 넣은 실적은 카드에 표시 */ const ref=await db.collection('items').add(x);S.data.items.push(Object.assign({id:ref.id},x))}
     await touchProf(pid,{['done.'+c.key]:0}); S.editing=null; toast('저장했어요');
   }catch(er){fail(er);btn.disabled=false;return}
   render();
