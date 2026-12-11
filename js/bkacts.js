@@ -17,8 +17,10 @@ function bkPanel(){
       ${S.bkEdit==='new'?'':'<button class="btn primary" data-act="bkadd">+ 추가</button>'}</div>
     ${S.bkEdit==='new'?bkForm():''}
     ${sum}
-    <div class="tablebox" style="margin-top:12px"><table><thead><tr><th>날짜</th><th>구분</th><th>행사명 · 연제</th><th>강연자 (소속)</th><th>초청 교수</th><th>참석</th><th></th></tr></thead><tbody>
-      ${L.length?ys.map(y=>`<tr><td colspan="7" style="font-weight:700">${y?y+'차년도':'날짜 없음'}</td></tr>${L.filter(i=>bkYear(i.f.date)===y).map(row).join('')}`).join(''):'<tr><td colspan="7">아직 없어요. <b>+ 추가</b>로 넣거나 아래에서 행사 자료 엑셀을 가져오세요.</td></tr>'}</tbody></table></div>
+    ${L.length?ys.map((y,n)=>{const a=L.filter(i=>bkYear(i.f.date)===y), k='bk'+y; // 차년도마다 접기 (처음엔 최근 차년도만 펼침, 수정 중인 차년도는 펼침)
+      const open=a.some(i=>i.id===S.bkEdit)||(S.fold[k]===undefined?n===0:S.fold[k]);
+      return `<details class="fold" data-fold="${k}" style="margin-top:12px" ${open?'open':''}><summary><span class="caret" aria-hidden="true"></span>${y?y+'차년도':'날짜 없음'} <span class="msg">${a.length}건</span></summary>
+      <div class="tablebox"><table><thead><tr><th>날짜</th><th>구분</th><th>행사명 · 연제</th><th>강연자 (소속)</th><th>초청 교수</th><th>참석</th><th></th></tr></thead><tbody>${a.map(row).join('')}</tbody></table></div></details>`}).join(''):'<p class="msg" style="margin-top:12px">아직 없어요. <b>+ 추가</b>로 넣거나 아래에서 행사 자료 엑셀을 가져오세요.</p>'}
     <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">행사 자료 엑셀 가져오기</summary>
       <p class="msg">사무국의 <b>행사 자료(2020.9~).xlsx</b>처럼 차년도별 시트에 <b>초청세미나 · 해외석학초빙세미나 · 런치세미나 · 행사</b> 표가 있는 파일을 고르세요. 같은 날짜·같은 행사명이 이미 있으면 건너뛰어서 여러 번 눌러도 중복되지 않아요. 연번 없이 이어진 줄(강연자가 여럿인 행사)은 앞 행사에 합쳐요.</p>
       <div class="export"><input type="file" id="bk-file" accept=".xlsx,.xls" style="max-width:320px"><button class="btn" data-act="bkimport">가져오기</button><span class="msg" id="bk-msg"></span></div></details></div>`;
