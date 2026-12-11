@@ -23,7 +23,7 @@ function simRows(){
   const nk=s=>String(s||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
   const rows=S.data.profs.filter(p=>m.who==='senior'?!isNew(p):m.who==='new'?isNew(p):true).map(p=>{
     const P=itemsOf(p.id,'paper').filter(i=>inP(dkey(i))).map(i=>{const v=parseFloat(i.f[ik]);const w=parseFloat(i.f.fwci);return {k:nk(i.f.doi)||nk(i.f.title)||i.id,v:v>0?v:0,miss:!(v>0),w:isNaN(w)?null:w}});
-    const R=itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).map(i=>({k:nk(i.f.sid)||nk(i.f.name)+i.f.degree,ms:i.f.degree==='석사'}));
+    const R=itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).map(i=>({k:nk(i.f.sid)||nk(i.f.name)+i.f.degree,ms:i.f.degree==='석사'}));
     const gr=itemsOf(p.id,'grant').reduce((s,i)=>s+Object.entries(i.f.paid||{}).reduce((a,[yr,v])=>a+(+yr>=yf&&+yr<=yt?parseFloat(String(v).replace(/,/g,''))||0:0),0),0);
     const W=P.filter(x=>x.w!==null);return {p,P,R,gr,ifs:P.reduce((s,x)=>s+x.v,0),nw:isNew(p),fund:/^기금교수/.test(p.rank||''),fw:W.length?W.reduce((s,x)=>s+x.w,0)/W.length:null};
   });
@@ -112,7 +112,7 @@ function simPanel(){
     ${P?'':`<div id="sim-chart" style="margin-top:12px">${simChart()}</div>`}
     <h3 style="margin:22px 0 10px;font-size:16px">실적 순위</h3>
     <div id="sim-tbl">${simTable()}</div>
-    <p class="msg" style="margin-top:12px">${P?'줄을 누르면 그 교수를 명단에 넣거나 빼요.':'줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요.'} 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>편당 IF</b> IF 합 ÷ 논문 수 (논문 한 편의 평균 IF) · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학·수료 중인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>명단으로</b> 붙여 넣은 이름과 등록된 교수 이름이 똑같아야 들어가요 ('교수', '교수님'은 떼고 맞춤) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
+    <p class="msg" style="margin-top:12px">${P?'줄을 누르면 그 교수를 명단에 넣거나 빼요.':'줄을 누르면 그 교수까지 참여하는 것으로 바뀌어요.'} 계산 규칙: <b>논문</b> 기간 안에 게재된 논문 전체 (담당 교수 확인 여부와 관계없이 지금 입력된 것, 게재연월이 비어 있으면 포함). 참여 교수끼리 함께 쓴 논문은 DOI(없으면 제목)로 한 번만 세요 · <b>IF 합</b> 고른 JCR의 IF를 더한 값, 비어 있으면 0 · <b>연구비</b> 기간에 든 해의 연도별 입금액(경북대 입금 기준) 합, 천원을 백만원으로 바꿈 · <b>편당 IF</b> IF 합 ÷ 논문 수 (논문 한 편의 평균 IF) · <b>/년</b> 실적 기간(${simFmt(simYears(),1)}년)으로 나눈 값 · <b>대학원생</b> 지금 재학 중이거나, 수료후연구생으로 등록하고 인정 기한 안인 석사·박사·석박통합 과정생, 공동지도 학생은 한 번만 · <b>FWCI 평균</b> 기간 안 논문 중 FWCI가 있는 논문의 평균 · <b>신임</b> 국내 최초 임용일 2017.3 이후 · <b>시니어</b> 신임이 아닌 교수 (임용일이 비어 있고 신임 표시도 없으면 시니어로 셈) · <b>명단으로</b> 붙여 넣은 이름과 등록된 교수 이름이 똑같아야 들어가요 ('교수', '교수님'은 떼고 맞춤) · <b>70%를 맞출 모수</b> 참여 교수 수 ÷ 0.7 (내림).</p></div>`;
 }
 // 명단 적용: 붙여 넣은 이름을 등록된 교수와 맞춤 (같은 이름이 둘이면 둘 다 들어감)
 function simPickApply(){

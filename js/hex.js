@@ -13,7 +13,7 @@ function hexRaw(p,end){
   const s=Math.max(202101,ymOf(p.hired)), y=Math.max(1,((Math.floor(end/100)-Math.floor(s/100))*12+end%100-(s%100||1)+1)/12);
   const P=of('paper').map(promoPaper), R=of('roster'), L=of('lec'), ipn=k=>of('ip').filter(i=>i.f.kind===k).length;
   const paid=sum(of('grant'),i=>sum(Object.values(i.f.paid||{}),v=>parseFloat(v)||0))/1000; // 천원 → 백만원
-  const cur=R.filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length;
+  const cur=R.filter(i=>isCurStu(i.f)).length;
   const ms=R.filter(i=>i.f.status==='졸업'&&i.f.degree==='석사').length, phd=R.filter(i=>i.f.status==='졸업'&&['박사','석박통합'].includes(i.f.degree)).length;
   const stuP=of('paper').filter(i=>i.f.student).length, cr=sum(L,i=>(parseFloat(i.f.credit)||0)*(i.f.eng==='예'?1.5:1));
   const ia=ok.filter(i=>(i.cat==='paper'||i.cat==='ip')&&i.f.intl==='예').length;
@@ -29,7 +29,7 @@ function hexRaw(p,end){
     paper:`주저자 ${P.filter(x=>x.main).length}편 · 공저자 ${P.filter(x=>!x.main).length}편 · JCR 상위 5% ${P.filter(x=>x.j!==null&&x.j<=5).length}편`,
     grant:`과제 ${of('grant').length}건 · 입금 합계 ${Math.round(paid).toLocaleString()}백만원`,
     ind:`등록특허 ${ipn('등록특허')} · 기술이전 ${ipn('기술이전')} · 창업 ${ipn('창업')} · 저서 ${ipn('저서')} · 북챕터 ${ipn('북챕터')} · 산업·사회 기여·국내 활동 ${of('soc').length}`,
-    stu:`재학·수료 대학원생 ${cur}명 · 졸업 석사 ${ms}·박사 ${phd}명 · 학생 실적 ${of('stu').length}건 · 학생 주저자 논문 ${stuP}편`,
+    stu:`재학생 + 등록한 수료생 ${cur}명 · 졸업 석사 ${ms}·박사 ${phd}명 · 학생 실적 ${of('stu').length}건 · 학생 주저자 논문 ${stuP}편`,
     edu:`대학원 강의 ${L.length}과목 ${Math.round(cr*10)/10}학점 · 교육역량 ${of('edu').length}건`,
     intl:`국제학술활동 ${of('intl').length} · 국제공동연구 ${of('collab').length+ia} (논문·특허 ${ia} 포함) · 외국기관 교류 ${of('ex').length}`};
   return {v,d,s,y,n:itemsOf(p.id).length,ok:ok.length};

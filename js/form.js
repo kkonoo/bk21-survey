@@ -37,7 +37,7 @@ function exHTML(c){return EX[c.key].map(f=>{
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip rep">예시 · 가상 자료</span>${chips.map(x=>`<span class="chip ${x[0]}">${esc(x[1])}</span>`).join('')}</div></div></div>`}).join('')}
 S.expanded=new Set();
 function detailHTML(i,c){ // 입력한 모든 칸을 라벨과 함께 (빈 칸은 —)
-  const val=(fd,v)=>{if(fd.t==='multi')return (v||[]).join(', ');if(fd.t==='years')return Object.keys(v||{}).filter(y=>v[y]).sort().map(y=>y+': '+(Number(v[y])||v[y]).toLocaleString()).join(' · ');
+  const val=(fd,v)=>{if(fd.t==='multi')return (v||[]).join(', ');if(fd.t==='chist')return chistText(i.f);if(fd.t==='years')return Object.keys(v||{}).filter(y=>v[y]).sort().map(y=>y+': '+(Number(v[y])||v[y]).toLocaleString()).join(' · ');
     if(fd.t==='number'&&v!==''&&v!=null&&!isNaN(v))return Number(v).toLocaleString();return v==null?'':String(v)};
   return `<dl class="detail">${c.fields.map(fd=>{const v=val(fd,i.f[fd.k]);return `<dt>${esc(fd.l)}</dt><dd class="${v?'':'none'}">${v?esc(v):'—'}</dd>`}).join('')}</dl>`;
 }
@@ -72,9 +72,11 @@ function fieldHTML(fd,v,rec){
   if(fd.t==='student'&&fd.multi){const cur=(v||'').split(', ').filter(Boolean),names=[...new Set([...itemsOf(curPid(),'roster').map(i=>i.f.name),...cur])];return `<div class="full" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--mute);font-weight:500">${lab}</span><div class="checks" id="${id}">${names.map(n=>`<label><input type="checkbox" name="${fd.k}" value="${esc(n)}" ${cur.includes(n)?'checked':''}> ${esc(n)}</label>`).join('')}</div><span class="help">${names.length?'지도학생 및 연구원 명단에서 고릅니다. 공동 주저자면 모두 체크해 주세요':'지도학생 및 연구원 명단 탭에 먼저 학생을 넣어 주세요'}</span></div>`}
   if(fd.t==='student'){const names=itemsOf(curPid(),'roster').map(i=>i.f.name);return `<label class="${fd.full?'full':''}">${lab}<select id="${id}" name="${fd.k}"><option value="">${fd.req?'선택':'없음'}</option>${names.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="help">${names.length?'지도학생 및 연구원 명단에서 고릅니다':'지도학생 및 연구원 명단 탭에 먼저 학생을 넣어 주세요'}</span></label>`}
   if(fd.t==='years'){const cur=v||{};return `<div class="full" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--mute);font-weight:500">${lab}</span><div class="years" data-years="${fd.k}">${yearBoxes(fd.k,rec||{},cur)}</div><span class="help">시작일·종료일 기간 중 올해까지의 연도 칸이 나와요. 해가 바뀌면 칸이 늘어나요</span></div>`}
+  if(fd.t==='chist'){const L=chistOf(rec||{});return `<div class="full" style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--mute);font-weight:500">${lab}</span><div class="chist" id="${id}">${(L.length?L:[{}]).map(chistRow).join('')}</div><div><button class="btn sm" type="button" data-act="chadd">+ 진로 한 줄 추가</button></div><span class="help">자리를 옮기면 지우지 말고 한 줄 더 넣어 주세요 (예: 2025.09 박사후연구원 → 2027.03 조교수). 가장 최근 줄이 지금 진로예요</span></div>`}
   const type=fd.t==='date'?'date':fd.t==='number'?'number':'text';
   return `<label class="${fd.full?'full':''}">${lab}<input id="${id}" name="${fd.k}" type="${type}" value="${esc(v)}" placeholder="${fd.ph?'예: '+esc(fd.ph):''}">${fd.help?`<span class="help">${esc(fd.help)}</span>`:''}</label>`;
 }
+const chistRow=x=>`<div class="chrow"><input name="chist.y" value="${esc(x.y||'')}" placeholder="2026.03" aria-label="시점 (연월)"><select name="chist.k" aria-label="진로 구분"><option value="">진로 구분</option>${FIELD_OPTS.career.map(o=>`<option ${o===x.k?'selected':''}>${esc(o)}</option>`).join('')}</select><input name="chist.o" value="${esc(x.o||'')}" placeholder="기관 · 직위 (예: 한국뇌연구원 연수연구원)" aria-label="기관 · 직위"><button class="btn ghost sm" type="button" data-chdel aria-label="이 줄 지우기">×</button></div>`;
 function topPick(c){
   if(c.key!=='top') return '';
   const src=itemsOf(curPid()).filter(i=>i.cat==='paper'||i.cat==='ip').sort((a,b)=>(b.f.rep==='예')-(a.f.rep==='예')||String(b.f.ym||b.f.date||'').localeCompare(String(a.f.ym||a.f.date||'')));
@@ -83,7 +85,7 @@ function topPick(c){
 }
 function formHTML(c,f,id){
   const it=id&&S.data.items.find(x=>x.id===id); // 기초자료 '참고'는 각 링크에서 고칠 수 있음
-  return `<form class="edit" data-cat="${c.key}" data-id="${id||''}" novalidate>${aiBoxHTML()}${topPick(c)}${c.fields.map(fd=>fieldHTML(fd,f[fd.k],f)).join('')}${it&&it.memo?`<label class="full"><span>참고 (기초자료)</span><input name="__memo" value="${esc(it.memo)}"><span class="help">틀린 기초자료면 고치거나 지워 주세요</span></label>`:''}<div class="bar"><span class="msg err" id="form-err"></span><button type="button" class="btn" data-act="cancel">취소</button><button class="btn primary" type="submit">저장</button></div></form>`}
+  return `<form class="edit" data-cat="${c.key}" data-id="${id||''}" novalidate>${aiBoxHTML()}${topPick(c)}${c.fields.filter(fd=>!fd.auto).map(fd=>fieldHTML(fd,f[fd.k],f)).join('')}${it&&it.memo?`<label class="full"><span>참고 (기초자료)</span><input name="__memo" value="${esc(it.memo)}"><span class="help">틀린 기초자료면 고치거나 지워 주세요</span></label>`:''}<div class="bar"><span class="msg err" id="form-err"></span><button type="button" class="btn" data-act="cancel">취소</button><button class="btn primary" type="submit">저장</button></div></form>`}
 
 async function doiFill(){
   const inp=$('#f-doi'), msg=$('#doi-msg'); const doi=inp.value.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//,'').replace(/^doi:\s*/i,'');

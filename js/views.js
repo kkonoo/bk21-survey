@@ -63,7 +63,7 @@ function homePanel(p,mode){
       ${cell('연구자등록번호',inp('rid','8자리 숫자','mono'),ed&&'pf-rid')}
       ${cell('Scopus Author ID',inp('scopus','11자리 숫자','mono')+(mode==='admin'&&svOf(p)?`<span class="msg">SciVal ${svText(svOf(p))}</span>`:''),ed&&'pf-scopus')}
       ${cell(`국내 최초 임용일${isNew(p)?' <span class="chip pre">신임</span>':''}`,`<input id="pf-hired" type="date" value="${esc(p.hired||'')}" data-pf="hired" ${ro}>`,'pf-hired')}
-      ${cell('지도학생',`<span><b>${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}명</b> <span class="msg">재학·수료 대학원생</span></span>`)}
+      ${cell('지도학생',`<span><b>${itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).length}명</b> <span class="msg">재학생 + 등록한 수료생 (기한 안)</span></span>`)}
       ${cell('담당 교수',`<span><b>${p.rev&&revName(p.rev)===p.name?'본인':esc(revName(p.rev))}</b></span>`)}
     </div>
     ${mode==='prof'?`<p class="msg">사업단에 등록된 정보예요. 틀린 곳은 바로 고쳐 주세요. Scopus Author ID는 scopus.com 저자 화면 주소의 <span class="mono">authorId=</span> 뒤 숫자예요.</p>`:''}`;

@@ -5,6 +5,21 @@ const DEGREE_GROUPS=[['학부·예정',['학부연구생','학·석 연계과정
 const OPT_GROUPS={degree:DEGREE_GROUPS};
 // 상태는 과정에 맞는 것만 (학부·대학원·인턴은 학생 상태, 연구원은 계약 상태)
 const STATUS_OF=d=>d==='입학 예정 인턴'?['학부 재학','학부 휴학','학사 졸업','석사 졸업','인턴 종료']:DEGREE_GROUPS.find(g=>g[0]==='연구원')[1].includes(d)?['계약 중','계약 종료']:['재학','휴학','수료','졸업','중단'];
+// 수료생은 수료후연구생으로 등록하고 인정 기한 안이어야 대학원생 수에 들어간다. 기한(학기)은 관리자 화면에서 정함 (config/app suryo)
+// 학기 번호: 1학기 3–8월, 2학기 9–2월 (1·2월은 전년도 2학기). 연도만 있으면 1학기로 봄
+const semIdx=ym=>{const y=Math.floor(ym/100),m=ym%100;return m>=9?y*2+1:m>=1&&m<=2?(y-1)*2+1:y*2};
+const SURYO_KEY={석사:'ms',박사:'phd',석박통합:'int'};
+const suryoCfg=()=>Object.assign({basis:'수료',ms:'',phd:'',int:''},(typeof S!=='undefined'&&S.data.suryo)||{});
+// 수료생이 지금 학기에 인정 기한 안인지. 기한을 정하지 않았거나 기준 연월이 비어 있으면 알 수 없어서 null
+function suryoLeft(f){const c=suryoCfg(),lim=parseInt(c[SURYO_KEY[f.degree]]);if(!lim)return null;
+  const base=ymOf(c.basis==='입학'?f.admit:f.sdate);if(!base)return null;
+  const d=new Date(),now=semIdx(d.getFullYear()*100+d.getMonth()+1),used=c.basis==='입학'?now-semIdx(base)+1:now-semIdx(base);
+  return lim-used} // 0 이상이면 이번 학기까지 인정
+// 대학원생 수에 넣는 학생: 재학생 + (등록했고 기한이 지나지 않은 수료생)
+const isCurStu=f=>DEGREE_GROUPS[1][1].includes(f.degree)&&(f.status==='재학'||(f.status==='수료'&&f.reg==='예'&&!(suryoLeft(f)<0)));
+// 졸업 후 진로 이력: [{y:'2026.03',k:'취업',o:'○○대 조교수'}] 시점 순. 마지막 줄이 지금 진로 (ckind·career)
+const chistOf=f=>(f.chist||[]).filter(x=>x&&(x.y||x.k||x.o)).slice().sort((a,b)=>ymOf(a.y)-ymOf(b.y));
+const chistText=f=>chistOf(f).map(x=>[x.y,x.k,x.o].filter(Boolean).join(' ')).join(' → ');
 const STATUS_OLD={'학부 재학':'재학','입학 예정':'재학'}; // 예전 상태값은 읽을 때 바꿔 보여줌
 const MED_OLD={'의예·의학과 재학':'예','의대 졸업 (의사)':'예'}; // 의학 계열은 예/아니오로 (과정 칸으로 의대생·의사 구분)
 const FIELD_OPTS = {
@@ -40,13 +55,16 @@ const CATS = [
     {k:'bkever',l:'BK 참여 이력',t:'yn'},
     {k:'admit',l:'입학/임용 연월',t:'text',ph:'2023.03'},
     {k:'grad',l:'졸업/중단/종료 연월',t:'text',ph:'2026.02'},
+    {k:'sdate',l:'수료 연월 (수료생)',t:'text',ph:'2025.08'},
+    {k:'reg',l:'수료후연구생 등록 (이번 학기, 수료생)',t:'yn'},
     {k:'foreign',l:'외국인',t:'yn'},
     {k:'med',l:'의학 계열',t:'yn'},
-    {k:'ckind',l:'졸업 후 진로',t:'select',o:'career'},
-    {k:'career',l:'진로 기관 · 직위',t:'text',full:1,ph:'한국뇌연구원 연수연구원'},
+    {k:'chist',l:'졸업 후 진로 (연도별)',t:'chist'},
+    {k:'ckind',l:'지금 진로',t:'select',o:'career',auto:1},
+    {k:'career',l:'지금 진로 기관 · 직위',t:'text',auto:1},
     {k:'crep',l:'대표 진로 사례 추천 (졸업생)',t:'yn'},
     {k:'cdesc',l:'대표 진로 사례 설명 (추천할 때만)',t:'area',max:200,full:1},
-   ], title:f=>f.name+(f.sid?' · '+f.sid:''), meta:f=>[f.degree, f.status, f.admit&&((degGroup(f.degree)==='연구원'?'임용 ':'입학 ')+f.admit), f.grad&&((f.status==='중단'?'중단 ':/종료$/.test(f.status)?'종료 ':'졸업 ')+f.grad), f.career], chips:f=>[f.bk==='예'&&['rep','BK 참여'], f.bk!=='예'&&f.bkever==='예'&&['pre','BK 참여 이력'], f.status&&!STATUS_OF(f.degree).includes(f.status)&&['fix','상태 다시 선택'], f.foreign==='예'&&['pre','외국인'], f.med==='예'&&['pre','의학 계열'], f.status==='졸업'&&!f.ckind&&['fix','진로 미입력'], f.crep==='예'&&['rep','대표 진로 사례'], f.crep==='예'&&!f.cdesc&&['fix','사례 설명 미작성'], degGroup(f.degree)==='대학원'&&!(f.sid||'').trim()&&['fix','학번 미입력']]},
+   ], title:f=>f.name+(f.sid?' · '+f.sid:''), meta:f=>[f.degree, f.status, f.admit&&((degGroup(f.degree)==='연구원'?'임용 ':'입학 ')+f.admit), f.status==='수료'&&f.sdate&&('수료 '+f.sdate), f.grad&&((f.status==='중단'?'중단 ':/종료$/.test(f.status)?'종료 ':'졸업 ')+f.grad), chistOf(f).length>1?chistText(f):f.career], chips:f=>[f.bk==='예'&&['rep','BK 참여'], f.bk!=='예'&&f.bkever==='예'&&['pre','BK 참여 이력'], f.status&&!STATUS_OF(f.degree).includes(f.status)&&['fix','상태 다시 선택'], f.foreign==='예'&&['pre','외국인'], f.med==='예'&&['pre','의학 계열'], f.status==='졸업'&&!f.ckind&&['fix','진로 미입력'], f.status==='수료'&&degGroup(f.degree)==='대학원'&&f.reg!=='예'&&['fix','수료후연구생 등록 미확인 · 학생 수 제외'], f.status==='수료'&&f.reg==='예'&&suryoLeft(f)<0&&['fix','수료 인정 기한 지남 · 학생 수 제외'], f.status==='수료'&&degGroup(f.degree)==='대학원'&&!f.sdate&&['fix','수료 연월 미입력'], f.crep==='예'&&['rep','대표 진로 사례'], f.crep==='예'&&!f.cdesc&&['fix','사례 설명 미작성'], degGroup(f.degree)==='대학원'&&!(f.sid||'').trim()&&['fix','학번 미입력']]},
   {key:'paper', name:'논문', table:'3-2 · 3-3', rule:'<b>2021.1 이후</b> 게재된 SCI(E)·SSCI·A&HCI·등재(후보)·Scopus 논문 전체 (경북대 소속 표기, 권·호·쪽이 있는 논문). DOI만 넣고 <b>자동 채우기</b>를 누르세요. <b>Scopus에서 미리 넣은 논문</b>(참고에 "Scopus에서 불러옴")은 <b>수정</b>을 눌러 <b>저자 역할과 지도학생 주저자</b>를 골라 주세요. 본인 논문이 아니면 삭제하고, 빠진 논문(KCI 등재지 등)은 + 추가로 넣어 주세요. <b>IF와 JCR 상위 %를 S2Journal·JCR에서 확인해 넣어 주세요</b> (참고 칸의 IF는 중간평가 1차조사 값, 2025년 기준) (출판 당시: 7–12월 출판은 전년도, 1–6월 출판은 전전년도 JCR). 신청서는 <b>대표업적 1인당 3건</b>(정성 70%)과 <b>전체 논문</b>(정량 30%)을 함께 봅니다. <b>저서·북챕터</b>도 대표업적으로 낼 수 있어요 (특허·기술이전·창업·저서 탭에서 후보로 표시).',
    fields:[
     {k:'doi',l:'DOI',t:'doi',req:1,full:1},
@@ -230,10 +248,10 @@ const EX = {
     {kind:'외국 연구자 국내 방문 (온라인 포함)',inst:'미국 Stanford University / Dr. John Smith',period:'2024.10.15',topic:'공동연구 논의 및 대학원생 세미나 (온라인)',proof:'예'},
   ],
   roster:[
-    {name:'홍길동',sid:'2021xxxxxx',degree:'박사',status:'졸업',bk:'아니오',bkever:'예',admit:'2021.03',grad:'2025.08',foreign:'아니오',ckind:'취업',career:'한국뇌연구원 박사후연구원',crep:'예',cdesc:'재학 중 단일세포 분석 연구로 Nature Communications 등에 주저자 논문을 게재하고 미국 Stanford University에서 6주간 파견 공동연구를 수행함. 졸업 직후 한국뇌연구원 박사후연구원으로 임용되어 교육연구단에서 익힌 분석 기술로 노화 뇌 연구를 이어 가고 있음.'},
+    {name:'홍길동',sid:'2021xxxxxx',degree:'박사',status:'졸업',bk:'아니오',bkever:'예',admit:'2021.03',grad:'2025.08',foreign:'아니오',ckind:'취업',career:'○○대학교 의과대학 조교수',chist:[{y:'2025.09',k:'취업',o:'한국뇌연구원 박사후연구원'},{y:'2026.09',k:'취업',o:'○○대학교 의과대학 조교수'}],crep:'예',cdesc:'재학 중 단일세포 분석 연구로 Nature Communications 등에 주저자 논문을 게재하고 미국 Stanford University에서 6주간 파견 공동연구를 수행함. 졸업 직후 한국뇌연구원 박사후연구원으로 임용되어 교육연구단에서 익힌 분석 기술로 노화 뇌 연구를 이어 가고 있음.'},
     {name:'김철수',sid:'2024xxxxxx',degree:'석사',status:'재학',bk:'예',admit:'2024.03',foreign:'아니오'},
     {name:'Nguyen Van A',sid:'2023xxxxxx',degree:'석박통합',status:'재학',bk:'예',admit:'2023.09',foreign:'예'},
-    {name:'이영희',sid:'2022xxxxxx',degree:'석사',status:'수료',bk:'예',admit:'2022.03',foreign:'아니오',med:'예'},
+    {name:'이영희',sid:'2022xxxxxx',degree:'석사',status:'수료',sdate:'2024.02',reg:'예',bk:'예',admit:'2022.03',foreign:'아니오',med:'예'},
     {name:'박민수',degree:'박사후연구원',status:'계약 중',bk:'예',admit:'2025.03',foreign:'아니오'},
     {name:'최지은',sid:'2022xxxxxx',degree:'학부연구생',status:'재학',bk:'아니오',admit:'2025.01',foreign:'아니오',med:'예'},
     {name:'정하늘',sid:'2023xxxxxx',degree:'학·석 연계과정',status:'재학',bk:'아니오',admit:'2025.03',foreign:'아니오'},

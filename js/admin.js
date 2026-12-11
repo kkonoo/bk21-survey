@@ -5,7 +5,7 @@ function adminHome(){
   const P=S.data.profs;
   if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${seedPanel()}${linkPanel()}${setupPanels()}`;
   const rows=P.map(p=>{const st=stats(p);return `<tr class="click" data-open="${p.id}">
-    <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}</td>
+    <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).length}</td>
     <td><select data-assign="${p.id}" aria-label="${esc(p.name)} 담당 교수"><option value="">미배정</option>${S.data.reviewers.map(r=>`<option value="${r.id}" ${r.id===p.rev?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td>
     <td><span class="pbar"><span class="prog"><i style="width:${st.done/CATS.length*100}%"></i></span><span class="num">${st.done}/${CATS.length}</span></span></td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
     <td><button class="btn ghost sm" data-delprof="${p.id}">삭제</button></td></tr>`}).join('');
@@ -52,7 +52,7 @@ function adminHome(){
     ${ddayTile()}
   </div>
   <details class="fold" data-fold="prog" ${S.fold.prog===false?'':'open'}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
-  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th>재학·수료생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
+  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th title="재학생 + 등록하고 인정 기한 안인 수료생">대학원생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
   
   ${adminQPanel()}`;
 }
@@ -69,6 +69,12 @@ function linkPanel(){
 const seedPanel=()=>`  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
     <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
     <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>`;
+function suryoPanel(){const c=suryoCfg(),box=(k,l)=>`<label class="msg">${l} <input id="sr-${k}" type="number" min="0" value="${esc(c[k])}" style="width:70px" aria-label="${l} 인정 학기"> 학기</label>`;
+  return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">수료생 인정 기한</h2></div>
+    <p class="msg">수료생은 <b>수료후연구생으로 등록</b>하고 이 기한 안일 때만 대학원생 수(교수별 현황·시뮬레이션·실적 육각형)에 들어가요. 5단계 공고에서 기한을 확인하면 넣어 주세요. 비워 두면 등록만 보고 기한은 따지지 않아요. 참고로 4단계 운영 지침은 <b>입학 후</b> 석사 2년(4학기)·박사 4년(8학기)·석박통합 6년(12학기)이었어요.</p>
+    <div class="export"><select id="sr-basis" style="width:auto" aria-label="기한을 세는 기준"><option value="수료" ${c.basis!=='입학'?'selected':''}>수료 연월부터 셈</option><option value="입학" ${c.basis==='입학'?'selected':''}>입학 연월부터 셈</option></select>
+      ${box('ms','석사')}${box('phd','박사')}${box('int','석박통합')}<button class="btn" data-act="suryo">저장</button></div>
+    <p class="msg">학기는 3–8월이 1학기, 9–2월이 2학기예요. 수료 연월부터 세면 수료 다음 학기가 1학기째, 입학 연월부터 세면 입학 학기가 1학기째예요.</p></div>`}
 function setupPanels(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">마감일</h2></div>
     <div class="export"><input id="deadline" value="${esc(S.data.deadline)}" style="max-width:240px" aria-label="마감일"><button class="btn" data-act="deadline">저장</button></div></div>
@@ -82,6 +88,7 @@ function setupPanels(){
     <div class="export"><span class="msg">기준 연도 JCR</span><select id="jcr-base" style="width:auto" aria-label="기준 연도 JCR"><option value="">선택</option>${S.data.jcrYears.slice().sort().reverse().map(y=>`<option ${String(y)===String(S.data.jcrBase)?'selected':''}>${y}</option>`).join('')}</select>
       <button class="btn" data-act="jcrfill">논문 IF·JCR 채우기</button></div><p class="msg" id="jcr-msg"></p></div>
   ${svPanel()}
+  ${suryoPanel()}
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">지도학생 명단 추가</h2></div>
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
@@ -101,7 +108,7 @@ function inRange(i){
 }
 function catRows(ck){
   const c=CAT[ck];
-  const cols=c.fields.flatMap(f=>f.t==='years'?YEARS.map(y=>({l:y+' 입금액',get:x=>(x[f.k]||{})[y]||''})):[{l:f.l,get:x=>Array.isArray(x[f.k])?x[f.k].join(', '):(x[f.k]??'')}]);
+  const cols=c.fields.flatMap(f=>f.t==='chist'?[{l:f.l,get:chistText}]:f.t==='years'?YEARS.map(y=>({l:y+' 입금액',get:x=>(x[f.k]||{})[y]||''})):[{l:f.l,get:x=>Array.isArray(x[f.k])?x[f.k].join(', '):(x[f.k]??'')}]);
   const head=['교수','기초/임상',...cols.map(x=>x.l),'1차조사','참고','검토','검토 의견','증빙'];
   const rows=S.data.items.filter(i=>i.cat===ck&&inRange(i)).map(i=>{const p=prof(i.prof)||{};return [p.name,p.type,...cols.map(x=>x.get(i.f)),i.pre?'예':'',i.memo||'',{ok:'확인',fix:'수정 요청',none:'검토 전'}[i.rv.s],i.rv.c||'',(i.files||[]).map(x=>x.url).join(' ')]})
     .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'ko'));
