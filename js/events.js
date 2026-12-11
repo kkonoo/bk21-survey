@@ -49,6 +49,8 @@ document.addEventListener('click',async e=>{
   if(act==='add'){S.editing='new';render();const f=document.querySelector('form.edit input,form.edit select');f&&f.focus()}
   if(act==='cancel'){S.editing=null;render()}
   if(act==='done'){const v=(prof(pid).done||{})[S.cat]?0:1;try{await touchProf(pid,{['done.'+S.cat]:v});toast(v?CAT[S.cat].name+' 확인 완료':'확인 완료를 취소했어요')}catch(er){fail(er)} render()}
+  if(act==='mergefind'){S.mergePlan=mergePairs();render()}
+  if(act==='mergerun') await mergeRun();
   if(act==='chadd'){const box=b.closest('form').querySelector('.chist');box.insertAdjacentHTML('beforeend',chistRow({}));box.lastElementChild.querySelector('input').focus();return}
   if(act==='suryo'){const v={basis:$('#sr-basis').value,ms:$('#sr-ms').value.trim(),phd:$('#sr-phd').value.trim(),int:$('#sr-int').value.trim()};
     try{await db.doc('config/app').set({suryo:v},{merge:true});S.data.suryo=v;toast('수료생 인정 기한을 저장했어요')}catch(er){fail(er)} render()}

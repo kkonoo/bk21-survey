@@ -14,7 +14,7 @@ function hexRaw(p,end){
   const P=of('paper').map(promoPaper), R=of('roster'), L=of('lec'), ipn=k=>of('ip').filter(i=>i.f.kind===k).length;
   const paid=sum(of('grant'),i=>sum(Object.values(i.f.paid||{}),v=>parseFloat(v)||0))/1000; // 천원 → 백만원
   const cur=R.filter(i=>isCurStu(i.f)).length;
-  const ms=R.filter(i=>i.f.status==='졸업'&&i.f.degree==='석사').length, phd=R.filter(i=>i.f.status==='졸업'&&['박사','석박통합'].includes(i.f.degree)).length;
+  const ms=R.filter(i=>i.f.status==='졸업'&&i.f.degree==='석사').length+R.filter(i=>i.f.grad_ms&&i.f.degree!=='석사').length, phd=R.filter(i=>i.f.status==='졸업'&&['박사','석박통합'].includes(i.f.degree)).length;
   const stuP=of('paper').filter(i=>i.f.student).length, cr=sum(L,i=>(parseFloat(i.f.credit)||0)*(i.f.eng==='예'?1.5:1));
   const ia=ok.filter(i=>(i.cat==='paper'||i.cat==='ip')&&i.f.intl==='예').length;
   const v={
