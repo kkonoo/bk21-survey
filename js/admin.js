@@ -5,7 +5,7 @@ function adminHome(){
   const P=S.data.profs;
   if(!P.length) return `<div class="panel"><div class="head"><h2>시작하기</h2></div><p class="msg">아직 자료가 없어요. 아래에서 <b>초기 데이터(seed.json)</b>를 가져오세요. 교수님별 개인 링크도 함께 만들어져요.</p></div>${seedPanel()}${linkPanel()}${setupPanels()}`;
   const rows=P.map(p=>{const st=stats(p);return `<tr class="click" data-open="${p.id}">
-    <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>['재학','수료'].includes(i.f.status)&&!NONGRAD.includes(i.f.degree)).length}</td>
+    <td>${esc(p.name)}</td><td>${esc(p.type)}</td><td class="num">${itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).length}</td>
     <td><select data-assign="${p.id}" aria-label="${esc(p.name)} 담당 교수"><option value="">미배정</option>${S.data.reviewers.map(r=>`<option value="${r.id}" ${r.id===p.rev?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td>
     <td><span class="pbar"><span class="prog"><i style="width:${st.done/CATS.length*100}%"></i></span><span class="num">${st.done}/${CATS.length}</span></span></td><td class="num">${st.n}</td><td class="num">${st.fix}</td><td class="num">${st.qw}</td><td class="num">${esc(p.updated||'—')}</td>
     <td><button class="btn ghost sm" data-delprof="${p.id}">삭제</button></td></tr>`}).join('');
@@ -52,7 +52,7 @@ function adminHome(){
     ${ddayTile()}
   </div>
   <details class="fold" data-fold="prog" ${S.fold.prog===false?'':'open'}><summary><span class="caret" aria-hidden="true"></span>교수별 현황 표 (${P.length}명)</summary>
-  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th>재학·수료생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
+  <div class="tablebox"><table><thead><tr><th>교수</th><th>기초/임상</th><th title="재학생 + 등록하고 인정 기한 안인 수료생">대학원생</th><th>담당 교수</th><th>확인 완료</th><th>실적</th><th>수정 요청</th><th>질문 대기</th><th>최근 수정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
   
   ${adminQPanel()}`;
 }
@@ -69,6 +69,52 @@ function linkPanel(){
 const seedPanel=()=>`  <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">초기 데이터 가져오기</h2></div>
     <p class="msg">seed.json 을 고르면 교수·담당 교수 명단·실적이 저장됩니다. <b>같은 번호의 자료를 덮어쓰니</b> 처음 한 번만 쓰세요.</p>
     <div class="export"><input type="file" id="seed-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="seed">가져오기</button><span class="msg" id="seed-msg"></span></div></div>`;
+// 석사를 마치고 박사로 온 학생이 석사 줄·박사 줄 두 줄이면 박사 줄 하나로 합침: 같은 교수 명단에서 이름이 같은 졸업한 석사 줄 1개와 박사(석박통합 제외) 줄 1개
+function mergePairs(){const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''),out=[];
+  S.data.profs.forEach(p=>{const R=itemsOf(p.id,'roster'),by={};R.forEach(i=>{(by[nm(i.f.name)]=by[nm(i.f.name)]||[]).push(i)});
+    Object.values(by).forEach(a=>{const ms=a.filter(i=>i.f.degree==='석사'),phd=a.filter(i=>i.f.degree==='박사');
+      if(ms.length===1&&phd.length===1&&(ms[0].f.status==='졸업'||ms[0].f.grad))out.push({p,ms:ms[0],phd:phd[0]})})});
+  return out}
+// 박사(석박통합) 줄과 이름이 같은 박사후연구원 줄이 있으면 박사 줄 진로 이력에 그 포닥을 한 줄 넣음 (모든 교수 명단에서 찾음, 동명이인은 나중에 직접 고침)
+const pdLine=(pd,d)=>({y:String(pd.f.admit||d.f.grad||''),k:'취업',o:`경북대학교 박사후연구원 (${(prof(pd.prof)||{}).name||''} 교수 연구실)`});
+function pdPairs(){const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''),R=S.data.items.filter(i=>i.cat==='roster'),out=[];
+  R.filter(i=>i.f.degree==='박사후연구원').forEach(pd=>{
+    R.filter(d=>['박사','석박통합'].includes(d.f.degree)&&nm(d.f.name)===nm(pd.f.name)).forEach(d=>{const line=pdLine(pd,d);
+      if(chistOf(d.f).some(x=>/박사후|포닥|연수연구원/.test(x.o||'')&&(!line.y||!x.y||ymOf(x.y)===ymOf(line.y))))return; // 이미 적혀 있음
+      out.push({d,pd,line})})});
+  return out}
+async function pdRun(){const L=S.pdPlan||[];if(!L.length)return;let done=0;
+  try{for(const {d,line} of L){const f=Object.assign({},d.f),ch=[...chistOf(f),line].sort((a,b)=>ymOf(a.y)-ymOf(b.y)),last=ch[ch.length-1];
+    f.chist=ch;f.ckind=last.k||'';f.career=last.o||'';await db.doc('items/'+d.id).update({f,updatedAt:TS()});d.f=f;done++}}catch(e){fail(e)}
+  S.pdPlan=null;render();toast(`${done}명의 진로에 박사후연구원을 넣었어요`,5000)}
+function mergePanel(){const L=S.mergePlan,Q=S.pdPlan;
+  return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">석사·박사 두 줄 합치기 · 포닥 진로</h2></div>
+    <p class="msg">석사를 마치고 박사로 온 학생이 명단에 석사 줄·박사 줄로 나뉘어 있으면 <b>박사 줄 하나</b>로 합쳐요. 같은 교수 명단에서 <b>이름이 같은</b> 졸업한 석사 줄 1개와 박사 줄 1개만 찾아요. 석사 학번·석사 졸업 연월을 박사 줄로 옮기고, 진로 이력은 두 줄 것을 모두 남기고, 박사 줄의 빈 칸(외국인·의학 계열·BK 참여 이력·대표 진로 사례)은 석사 줄 값으로 채운 뒤 <b>석사 줄은 지워요</b>.</p>
+    <div class="export"><button class="btn" data-act="mergefind">합칠 학생 찾기</button>${L&&L.length?`<button class="btn primary" data-act="mergerun">${L.length}명 합치기</button>`:''}<span class="msg" id="merge-msg">${L&&!L.length?'합칠 학생이 없어요.':''}</span></div>
+    ${L&&L.length?`<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>교수</th><th>이름</th><th>석사 줄</th><th>박사 줄</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.p.name)}</td><td>${esc(x.phd.f.name)}</td><td>${esc([x.ms.f.sid,x.ms.f.status,x.ms.f.grad&&'졸업 '+x.ms.f.grad].filter(Boolean).join(' · '))}</td><td>${esc([x.phd.f.sid,x.phd.f.status,x.phd.f.admit&&'입학 '+x.phd.f.admit].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:''}
+    <p class="msg" style="margin-top:14px">박사 졸업 뒤 박사후연구원이 된 학생은 포닥 줄을 따로 두고, <b>박사 줄 진로 이력</b>에 "임용 연월 · 취업 · 경북대학교 박사후연구원 (○○○ 교수 연구실)"을 한 줄 넣어요. 모든 교수 명단에서 <b>이름이 같은</b> 박사·석박통합 줄과 박사후연구원 줄을 찾고, 이미 박사후연구원 진로가 적혀 있으면 건너뛰어요. 동명이인이 섞이면 그 학생 진로에서 직접 지워 주세요.</p>
+    <div class="export"><button class="btn" data-act="pdfind">포닥 진로 넣을 학생 찾기</button>${Q&&Q.length?`<button class="btn primary" data-act="pdrun">${Q.length}명 진로에 넣기</button>`:''}<span class="msg">${Q&&!Q.length?'넣을 학생이 없어요.':''}</span></div>
+    ${Q&&Q.length?`<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>이름</th><th>박사 줄 (교수)</th><th>넣을 진로</th></tr></thead><tbody>${Q.map(x=>`<tr><td>${esc(x.d.f.name)}</td><td>${esc([(prof(x.d.prof)||{}).name,x.d.f.degree,x.d.f.grad&&'졸업 '+x.d.f.grad].filter(Boolean).join(' · '))}</td><td>${esc([x.line.y||'시점 없음',x.line.o].join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}
+async function mergeRun(){const L=S.mergePlan||[];if(!L.length)return;
+  if(!confirm(`${L.length}명의 석사 줄을 박사 줄로 합치고 석사 줄을 지울까요?\n되돌릴 수 없어요.`))return;
+  let done=0;
+  try{for(const {ms,phd} of L){const a=ms.f,f=Object.assign({},phd.f),blank=k=>!String(f[k]||'').trim();
+    if(blank('sid_ms'))f.sid_ms=a.sid||'';if(blank('grad_ms'))f.grad_ms=a.grad||'';
+    const seen=new Set(),ch=[...chistOf(a),...chistOf(f)].filter(x=>{const k=[x.y,x.k,x.o].join('|');if(seen.has(k))return false;seen.add(k);return true}).sort((x,y)=>ymOf(x.y)-ymOf(y.y));
+    if(ch.length){f.chist=ch;const last=ch[ch.length-1];f.ckind=last.k||'';f.career=last.o||''}
+    ['foreign','med','crep','cdesc'].forEach(k=>{if(blank(k)&&a[k])f[k]=a[k]});
+    if(f.bkever!=='예'&&(a.bkever==='예'||a.bk==='예'))f.bkever='예';
+    const memo=[phd.memo,ms.memo,`석사 줄 합침 (${a.sid||'학번 없음'}${a.grad?', '+a.grad+' 졸업':''})`].filter(Boolean).join(' · ');
+    const wb=db.batch();wb.update(db.doc('items/'+phd.id),{f,memo,updatedAt:TS()});wb.delete(db.doc('items/'+ms.id));await wb.commit(); // 두 줄을 한 번에 (반만 바뀌지 않게)
+    phd.f=f;phd.memo=memo;S.data.items=S.data.items.filter(x=>x.id!==ms.id);done++}
+  }catch(e){fail(e)}
+  S.mergePlan=null;render();toast(`${done}명을 한 줄로 합쳤어요`,5000)}
+function suryoPanel(){const c=suryoCfg(),box=(k,l)=>`<label class="msg">${l} <input id="sr-${k}" type="number" min="0" value="${esc(c[k])}" style="width:70px" aria-label="${l} 인정 학기"> 학기</label>`;
+  return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">수료생 인정 기한</h2></div>
+    <p class="msg">수료생은 <b>수료후연구생으로 등록</b>하고 이 기한 안일 때만 대학원생 수(교수별 현황·시뮬레이션·실적 육각형)에 들어가요. 5단계 공고에서 기한을 확인하면 넣어 주세요. 비워 두면 등록만 보고 기한은 따지지 않아요. 참고로 4단계 운영 지침은 <b>입학 후</b> 석사 2년(4학기)·박사 4년(8학기)·석박통합 6년(12학기)이었어요.</p>
+    <div class="export"><select id="sr-basis" style="width:auto" aria-label="기한을 세는 기준"><option value="수료" ${c.basis!=='입학'?'selected':''}>수료 연월부터 셈</option><option value="입학" ${c.basis==='입학'?'selected':''}>입학 연월부터 셈</option></select>
+      ${box('ms','석사')}${box('phd','박사')}${box('int','석박통합')}<button class="btn" data-act="suryo">저장</button></div>
+    <p class="msg">학기는 3–8월이 1학기, 9–2월이 2학기예요. 수료 연월부터 세면 수료 다음 학기가 1학기째, 입학 연월부터 세면 입학 학기가 1학기째예요.</p></div>`}
 function setupPanels(){
   return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">마감일</h2></div>
     <div class="export"><input id="deadline" value="${esc(S.data.deadline)}" style="max-width:240px" aria-label="마감일"><button class="btn" data-act="deadline">저장</button></div></div>
@@ -82,6 +128,8 @@ function setupPanels(){
     <div class="export"><span class="msg">기준 연도 JCR</span><select id="jcr-base" style="width:auto" aria-label="기준 연도 JCR"><option value="">선택</option>${S.data.jcrYears.slice().sort().reverse().map(y=>`<option ${String(y)===String(S.data.jcrBase)?'selected':''}>${y}</option>`).join('')}</select>
       <button class="btn" data-act="jcrfill">논문 IF·JCR 채우기</button></div><p class="msg" id="jcr-msg"></p></div>
   ${svPanel()}
+  ${suryoPanel()}
+  ${mergePanel()}
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">지도학생 명단 추가</h2></div>
     <p class="msg">학생 명단 json(예: roster4.json)을 고르면 <b>지도학생 명단에 없는 학생만 새로 추가</b>합니다. 같은 교수님 명단에 같은 이름이 이미 있으면 건너뛰고, 기존 자료는 고치지 않아요. 여러 번 눌러도 중복되지 않습니다.</p>
     <div class="export"><input type="file" id="roster-file" accept=".json,application/json" style="max-width:320px"><button class="btn" data-act="rosteradd">추가</button><span class="msg" id="roster-msg"></span></div></div>
@@ -101,7 +149,7 @@ function inRange(i){
 }
 function catRows(ck){
   const c=CAT[ck];
-  const cols=c.fields.flatMap(f=>f.t==='years'?YEARS.map(y=>({l:y+' 입금액',get:x=>(x[f.k]||{})[y]||''})):[{l:f.l,get:x=>Array.isArray(x[f.k])?x[f.k].join(', '):(x[f.k]??'')}]);
+  const cols=c.fields.flatMap(f=>f.t==='chist'?[{l:f.l,get:chistText}]:f.t==='years'?YEARS.map(y=>({l:y+' 입금액',get:x=>(x[f.k]||{})[y]||''})):[{l:f.l,get:x=>Array.isArray(x[f.k])?x[f.k].join(', '):(x[f.k]??'')}]);
   const head=['교수','기초/임상',...cols.map(x=>x.l),'1차조사','참고','검토','검토 의견','증빙'];
   const rows=S.data.items.filter(i=>i.cat===ck&&inRange(i)).map(i=>{const p=prof(i.prof)||{};return [p.name,p.type,...cols.map(x=>x.get(i.f)),i.pre?'예':'',i.memo||'',{ok:'확인',fix:'수정 요청',none:'검토 전'}[i.rv.s],i.rv.c||'',(i.files||[]).map(x=>x.url).join(' ')]})
     .sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'ko'));
@@ -253,7 +301,12 @@ async function patchImport(){
     const same=(i,r)=>{const sid=String(i.f.sid||'').trim(),n=nm(i.f.name);if(i.f.degree!==r.degree)return false;return sid===r.sid?(n===nm(r.name)||!ko(n)):(!sid&&n===nm(r.name))};
     const ups=new Map(), add=[], n={sid:0,grad:0,status:0,diff:0,stu:0,lec:0,had:0,ck:0,chad:0,bk:0,bsid:0,sadd:0,shad:0}, lost={career:[],bk:[],stu:[]};
     (d.roster||[]).forEach(r=>{const pid=pidOf(r.prof); if(!pid){miss.add(r.prof);return}
-      const note=`졸업자 명단: ${r.grad} ${r.degree} 졸업 (${r.sid})`, hit=itemsOf(pid,'roster').filter(i=>same(i,r));
+      const note=`졸업자 명단: ${r.grad} ${r.degree} 졸업 (${r.sid})`;
+      // 석사를 마치고 박사로 온 학생은 한 줄이라, 석사 졸업 기록은 그 줄의 석사 학번으로 찾아 석사 졸업 연월만 채움
+      const msHit=r.degree==='석사'?itemsOf(pid,'roster').filter(i=>i.f.degree!=='석사'&&String(i.f.sid_ms||'').trim()===r.sid):[];
+      msHit.forEach(i=>{const x=ups.get(i.id)||{f:Object.assign({},i.f),memo:i.memo||''};if(!String(x.f.grad_ms||'').trim()){x.f.grad_ms=r.grad;n.grad++;if(!x.memo.includes(note))x.memo=[x.memo,note].filter(Boolean).join(' · ');ups.set(i.id,x)}});
+      if(msHit.length)return;
+      const hit=itemsOf(pid,'roster').filter(i=>same(i,r));
       if(!hit.length&&r.add&&!add.some(x=>x.prof===pid&&x.f.sid===r.sid&&x.f.degree===r.degree)){n.stu++;
         add.push({prof:pid,cat:'roster',pre:1,f:{name:r.name,sid:r.sid,degree:r.degree,status:'졸업',bk:'아니오',grad:r.grad},memo:note+' · 지금 이 연구실 연구원이라 졸업생으로도 추가'})}
       hit.forEach(i=>{const x=ups.get(i.id)||{f:Object.assign({},i.f),memo:i.memo||''}, g=String(x.f.grad||'').trim();let ch=0;
@@ -270,7 +323,7 @@ async function patchImport(){
     // 사업단 자료(취창업·BK 인건비·국제학회): 학생은 학번이 같거나, 학번이 비었고 이름·과정이 같은 학생 (석박통합은 석사·박사 어느 쪽과도 맞음). 지도교수는 여러 명일 수 있음
     const pidsOf=v=>[].concat(v||[]).map(x=>{const p=pidOf(x);if(!p)miss.add(x);return p}).filter(Boolean);
     const degOk=(i,degs)=>degs.includes(i.f.degree)||i.f.degree==='석박통합';
-    const stuOf=(pids,r,degs)=>pids.flatMap(p=>itemsOf(p,'roster')).filter(i=>{const sid=String(cur(i).f.sid||'').trim();return sid?sid===r.sid:nm(i.f.name)===nm(r.name)&&degOk(i,degs)});
+    const stuOf=(pids,r,degs)=>pids.flatMap(p=>itemsOf(p,'roster')).filter(i=>{const sid=String(cur(i).f.sid||'').trim();if(r.sid&&String(cur(i).f.sid_ms||'').trim()===r.sid)return true;return sid?sid===r.sid:nm(i.f.name)===nm(r.name)&&degOk(i,degs)});
     const cur=i=>ups.get(i.id)||{f:Object.assign({},i.f),memo:i.memo||''}, put=(i,x,note)=>{if(!x.memo.includes(note))x.memo=[x.memo,note].filter(Boolean).join(' · ');ups.set(i.id,x)};
     // 진로: 졸업·수료 학생의 빈 진로 칸만 채움. 이미 적힌 진로는 그대로. 석사 졸업 후 박사에 진학한 학생은 자료에 박사 학번으로 두 줄이 있어 과정까지 맞춰 보고, 나중 졸업부터 채움
     (d.career||[]).slice().sort((a,b)=>ymOf(b.grad)-ymOf(a.grad)).forEach(r=>{const hit=stuOf(pidsOf(r.prof),r,[r.degree]).filter(i=>degOk(i,[r.degree])&&['졸업','수료'].includes(cur(i).f.status)); if(!hit.length){lost.career.push(r.name);return}

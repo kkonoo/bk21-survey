@@ -24,6 +24,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.admin){await setAdmin(b.dataset.admin,!!b.dataset.on);return}
   if(b.dataset.delkey){await delKey(b.dataset.delkey);return}
   if(b.dataset.expand){const id=b.dataset.expand;S.expanded.has(id)?S.expanded.delete(id):S.expanded.add(id);render();return}
+  if(b.dataset.chdel!==undefined){const box=b.closest('.chist');b.closest('.chrow').remove();if(!box.children.length)box.insertAdjacentHTML('beforeend',chistRow({}));return}
   if(b.dataset.edit){S.editing=b.dataset.edit;render();return}
   if(b.dataset.del){
     if(!b.dataset.confirm){b.dataset.confirm=1;b.textContent='삭제 확인';b.classList.add('warn');return}
@@ -49,6 +50,13 @@ document.addEventListener('click',async e=>{
   if(act==='add'){S.editing='new';render();const f=document.querySelector('form.edit input,form.edit select');f&&f.focus()}
   if(act==='cancel'){S.editing=null;render()}
   if(act==='done'){const v=(prof(pid).done||{})[S.cat]?0:1;try{await touchProf(pid,{['done.'+S.cat]:v});toast(v?CAT[S.cat].name+' 확인 완료':'확인 완료를 취소했어요')}catch(er){fail(er)} render()}
+  if(act==='mergefind'){S.mergePlan=mergePairs();render()}
+  if(act==='mergerun') await mergeRun();
+  if(act==='pdfind'){S.pdPlan=pdPairs();render()}
+  if(act==='pdrun') await pdRun();
+  if(act==='chadd'){const box=b.closest('form').querySelector('.chist');box.insertAdjacentHTML('beforeend',chistRow({}));box.lastElementChild.querySelector('input').focus();return}
+  if(act==='suryo'){const v={basis:$('#sr-basis').value,ms:$('#sr-ms').value.trim(),phd:$('#sr-phd').value.trim(),int:$('#sr-int').value.trim()};
+    try{await db.doc('config/app').set({suryo:v},{merge:true});S.data.suryo=v;toast('수료생 인정 기한을 저장했어요')}catch(er){fail(er)} render()}
   if(act==='doi') await doiFill();
   if(act==='aifill') await aiFill();
   if(act==='aikey-clear'){setAiKey('');$('#ai-key').value='';toast('API 키를 지웠어요')}
@@ -123,6 +131,10 @@ document.addEventListener('submit',async e=>{
   c.fields.forEach(fd=>{
     if(fd.t==='multi') f[fd.k]=[...form.querySelectorAll(`input[name="${fd.k}"]:checked`)].map(x=>x.value);
     else if(fd.t==='student'&&fd.multi) f[fd.k]=[...form.querySelectorAll(`input[name="${fd.k}"]:checked`)].map(x=>x.value).join(', ');
+    else if(fd.auto) return;
+    else if(fd.t==='chist'){const g=n=>[...form.querySelectorAll(`[name="chist.${n}"]`)].map(x=>x.value.trim()),Y=g('y'),K=g('k'),O=g('o');
+      f.chist=Y.map((y,j)=>({y,k:K[j],o:O[j]})).filter(x=>x.y||x.k||x.o).sort((a,b)=>ymOf(a.y)-ymOf(b.y));const last=f.chist[f.chist.length-1]||{};f.ckind=last.k||'';f.career=last.o||'';
+      if(f.chist.some(x=>!x.y))miss.push('진로 시점');}
     else if(fd.t==='years'){f[fd.k]={};form.querySelectorAll(`input[name^="${fd.k}."]`).forEach(x=>{const y=x.value.trim();if(y)f[fd.k][x.name.slice(fd.k.length+1)]=y})}
     else f[fd.k]=(form.elements[fd.k].value||'').trim();
     if(fd.req&&fd.t!=='years'&&(!f[fd.k]||(Array.isArray(f[fd.k])&&!f[fd.k].length))) miss.push(fd.l);

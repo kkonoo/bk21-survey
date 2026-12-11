@@ -19,6 +19,7 @@ function recapBuild(at,ym0){
       if(!dup('grant',nk(f.title))){add(ym,'g');if(f.grole==='연구책임자'){const t=parseFloat(f.total)||0;hl.push({g:'grant',ym,t:f.title||'',s:[f.ministry,f.program,t&&won(t)].filter(Boolean).join(' · '),o:-t})}}}
     if(i.cat==='ip'&&!dup('ip',f.kind+nk(f.title))){const k={등록특허:'pat',기술이전:'tt',창업:'su',저서:'bk',북챕터:'bc'}[f.kind];if(k)add(ym,k);
       if(f.kind==='기술이전'||f.kind==='창업')hl.push({g:'tech',ym,t:f.title||'',s:[f.kind,parseFloat(f.amount)>0&&won(f.amount)].filter(Boolean).join(' · '),o:-ym})}
+    if(i.cat==='roster'&&f.grad_ms&&f.degree!=='석사'&&!dup('grad',nk(f.sid_ms)||nk(f.name)+'석사'))add(ymOf(f.grad_ms),'ms'); // 박사로 온 학생의 석사 졸업
     if(i.cat==='roster'&&f.status==='졸업'&&!dup('grad',nk(f.sid)||nk(f.name)+f.degree)){const g=ymOf(f.grad);if(f.degree==='석사')add(g,'ms');else if(['박사','석박통합'].includes(f.degree))add(g,'phd')}
     if(i.cat==='stu'&&!dup('stu',nk(f.student)+f.kind+nk(f.title))){if(/^수상/.test(f.kind||'')){add(ym,'sa');hl.push({g:'award',ym,t:f.title||'',s:'지도학생 '+f.kind,o:-ym})}if(f.kind==='학회 발표 (국제)')add(ym,'si')}
     if(i.cat==='intl'){if(f.kind==='국제학회 수상'){add(ym,'ia');hl.push({g:'award',ym,t:f.content||f.event||'',s:f.content?f.event||'':'',o:-ym})}
