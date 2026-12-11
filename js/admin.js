@@ -75,11 +75,26 @@ function mergePairs(){const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''),out=[]
     Object.values(by).forEach(a=>{const ms=a.filter(i=>i.f.degree==='석사'),phd=a.filter(i=>i.f.degree==='박사');
       if(ms.length===1&&phd.length===1&&(ms[0].f.status==='졸업'||ms[0].f.grad))out.push({p,ms:ms[0],phd:phd[0]})})});
   return out}
-function mergePanel(){const L=S.mergePlan;
-  return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">석사·박사 두 줄 합치기</h2></div>
+// 박사(석박통합) 줄과 이름이 같은 박사후연구원 줄이 있으면 박사 줄 진로 이력에 그 포닥을 한 줄 넣음 (모든 교수 명단에서 찾음, 동명이인은 나중에 직접 고침)
+const pdLine=(pd,d)=>({y:String(pd.f.admit||d.f.grad||''),k:'취업',o:`경북대학교 박사후연구원 (${(prof(pd.prof)||{}).name||''} 교수 연구실)`});
+function pdPairs(){const nm=s=>String(s||'').replace(/\s|\(.*?\)/g,''),R=S.data.items.filter(i=>i.cat==='roster'),out=[];
+  R.filter(i=>i.f.degree==='박사후연구원').forEach(pd=>{
+    R.filter(d=>['박사','석박통합'].includes(d.f.degree)&&nm(d.f.name)===nm(pd.f.name)).forEach(d=>{const line=pdLine(pd,d);
+      if(chistOf(d.f).some(x=>/박사후|포닥|연수연구원/.test(x.o||'')&&(!line.y||!x.y||ymOf(x.y)===ymOf(line.y))))return; // 이미 적혀 있음
+      out.push({d,pd,line})})});
+  return out}
+async function pdRun(){const L=S.pdPlan||[];if(!L.length)return;let done=0;
+  try{for(const {d,line} of L){const f=Object.assign({},d.f),ch=[...chistOf(f),line].sort((a,b)=>ymOf(a.y)-ymOf(b.y)),last=ch[ch.length-1];
+    f.chist=ch;f.ckind=last.k||'';f.career=last.o||'';await db.doc('items/'+d.id).update({f,updatedAt:TS()});d.f=f;done++}}catch(e){fail(e)}
+  S.pdPlan=null;render();toast(`${done}명의 진로에 박사후연구원을 넣었어요`,5000)}
+function mergePanel(){const L=S.mergePlan,Q=S.pdPlan;
+  return `<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">석사·박사 두 줄 합치기 · 포닥 진로</h2></div>
     <p class="msg">석사를 마치고 박사로 온 학생이 명단에 석사 줄·박사 줄로 나뉘어 있으면 <b>박사 줄 하나</b>로 합쳐요. 같은 교수 명단에서 <b>이름이 같은</b> 졸업한 석사 줄 1개와 박사 줄 1개만 찾아요. 석사 학번·석사 졸업 연월을 박사 줄로 옮기고, 진로 이력은 두 줄 것을 모두 남기고, 박사 줄의 빈 칸(외국인·의학 계열·BK 참여 이력·대표 진로 사례)은 석사 줄 값으로 채운 뒤 <b>석사 줄은 지워요</b>.</p>
     <div class="export"><button class="btn" data-act="mergefind">합칠 학생 찾기</button>${L&&L.length?`<button class="btn primary" data-act="mergerun">${L.length}명 합치기</button>`:''}<span class="msg" id="merge-msg">${L&&!L.length?'합칠 학생이 없어요.':''}</span></div>
-    ${L&&L.length?`<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>교수</th><th>이름</th><th>석사 줄</th><th>박사 줄</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.p.name)}</td><td>${esc(x.phd.f.name)}</td><td>${esc([x.ms.f.sid,x.ms.f.status,x.ms.f.grad&&'졸업 '+x.ms.f.grad].filter(Boolean).join(' · '))}</td><td>${esc([x.phd.f.sid,x.phd.f.status,x.phd.f.admit&&'입학 '+x.phd.f.admit].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}
+    ${L&&L.length?`<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>교수</th><th>이름</th><th>석사 줄</th><th>박사 줄</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.p.name)}</td><td>${esc(x.phd.f.name)}</td><td>${esc([x.ms.f.sid,x.ms.f.status,x.ms.f.grad&&'졸업 '+x.ms.f.grad].filter(Boolean).join(' · '))}</td><td>${esc([x.phd.f.sid,x.phd.f.status,x.phd.f.admit&&'입학 '+x.phd.f.admit].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:''}
+    <p class="msg" style="margin-top:14px">박사 졸업 뒤 박사후연구원이 된 학생은 포닥 줄을 따로 두고, <b>박사 줄 진로 이력</b>에 "임용 연월 · 취업 · 경북대학교 박사후연구원 (○○○ 교수 연구실)"을 한 줄 넣어요. 모든 교수 명단에서 <b>이름이 같은</b> 박사·석박통합 줄과 박사후연구원 줄을 찾고, 이미 박사후연구원 진로가 적혀 있으면 건너뛰어요. 동명이인이 섞이면 그 학생 진로에서 직접 지워 주세요.</p>
+    <div class="export"><button class="btn" data-act="pdfind">포닥 진로 넣을 학생 찾기</button>${Q&&Q.length?`<button class="btn primary" data-act="pdrun">${Q.length}명 진로에 넣기</button>`:''}<span class="msg">${Q&&!Q.length?'넣을 학생이 없어요.':''}</span></div>
+    ${Q&&Q.length?`<div class="tablebox" style="margin-top:10px"><table><thead><tr><th>이름</th><th>박사 줄 (교수)</th><th>넣을 진로</th></tr></thead><tbody>${Q.map(x=>`<tr><td>${esc(x.d.f.name)}</td><td>${esc([(prof(x.d.prof)||{}).name,x.d.f.degree,x.d.f.grad&&'졸업 '+x.d.f.grad].filter(Boolean).join(' · '))}</td><td>${esc([x.line.y||'시점 없음',x.line.o].join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`}
 async function mergeRun(){const L=S.mergePlan||[];if(!L.length)return;
   if(!confirm(`${L.length}명의 석사 줄을 박사 줄로 합치고 석사 줄을 지울까요?\n되돌릴 수 없어요.`))return;
   let done=0;
