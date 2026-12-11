@@ -32,7 +32,7 @@ function adminHome(){
       <textarea id="ba-text" placeholder="김○○: 홍길동, 김철수, 이영희&#10;박○○: 최민수, 정수진" style="min-height:150px"></textarea>
       <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details>
     <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">국내 최초 임용일 일괄 입력 (비어 있는 교수 ${P.filter(p=>!p.hired).length}명)</summary>
-      <p class="msg">신임 교수는 <b>국내 최초 임용일</b>이 2017.3 이후인지로만 정해요 (의과학과 겸임일·BK 참여일은 쓰지 않아요). 엑셀에서 <b>이름</b>과 <b>임용일</b> 두 칸을 복사해 붙여 넣거나, 한 줄에 한 분씩 <b>이름 2013-03-01</b> 로 적고 적용을 누르세요. 2013.3.1, 20130301도 돼요. 적힌 교수님만 바뀌어요.</p>
+      <p class="msg">신임 교수는 <b>국내 최초 임용일</b>이 2017.3 이후인 조교수예요. 부교수 이상은 신임이 아니에요 (의과학과 겸임일·BK 참여일은 쓰지 않아요). 엑셀에서 <b>이름</b>과 <b>임용일</b> 두 칸을 복사해 붙여 넣거나, 한 줄에 한 분씩 <b>이름 2013-03-01</b> 로 적고 적용을 누르세요. 2013.3.1, 20130301도 돼요. 적힌 교수님만 바뀌어요.</p>
       ${P.some(p=>!p.hired)?`<p class="msg">비어 있는 교수: ${P.filter(p=>!p.hired).map(p=>esc(p.name)).join(', ')}</p>`:''}
       <textarea id="bh-text" placeholder="홍길동	2013-03-01&#10;김철수	2019.9.1" style="min-height:150px"></textarea>
       <div class="export"><button class="btn primary" data-act="bulkhired">적용</button><span class="msg" id="bh-msg"></span></div></details></div>`;
