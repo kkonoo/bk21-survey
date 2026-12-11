@@ -250,6 +250,6 @@ const EX = {
   ],
 };
 /* 날짜 기준 (정렬·기간 취합) */
-const DKEY={paper:'ym',grant:'start',ip:'date',top:'year',edu:'year',lec:'term',soc:'date',intl:'date',collab:'year',ex:'period',roster:'admit',stu:'date'};
+const DKEY={paper:'ym',grant:'start',ip:'date',top:'year',edu:'year',lec:'term',soc:'date',intl:'date',collab:'year',ex:'period',roster:'admit',stu:'date',bkact:'date'};
 function ymOf(v){const s=String(v||'');let m=s.match(/^(\d{4})-([12])$/);if(m)return +m[1]*100+(m[2]==='1'?3:9);m=s.match(/(\d{4})(?:\s*[.\-\/]\s*(\d{1,2}))?/);return m?+m[1]*100+(+m[2]||0):0}
 const dkey=i=>ymOf(i.f[DKEY[i.cat]]);

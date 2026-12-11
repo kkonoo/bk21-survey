@@ -1,4 +1,4 @@
-// 관리자 화면: 진행 현황, 링크·권한, 교수 추가, 담당 배정, 엑셀, 명단 가져오기
+// 관리자 화면: 진행 현황, 링크·권한, 사업단 실적(bkacts.js), 교수 추가, 담당 배정, 엑셀, 명단 가져오기
 S.fold={}; // 관리자 화면의 접는 칸 (data-fold 이름 → 펼침 여부)
 const fold=k=>`data-fold="${k}" ${S.fold[k]?'open':''}`;
 function adminHome(){
@@ -11,7 +11,7 @@ function adminHome(){
     <td><button class="btn ghost sm" data-delprof="${p.id}">삭제</button></td></tr>`}).join('');
   const tot=P.reduce((a,p)=>a+stats(p).done,0), all=P.length*CATS.length, wait=P.reduce((a,p)=>{const s=stats(p);return a+s.n-s.ok-s.fix},0);
   const T=S.adminTab||'prog';
-  const tabs=[['prog','진행 현황'],['people','교수·권한'],['out','취합·분석'],['data','자료·설정']];
+  const tabs=[['prog','진행 현황'],['people','교수·권한'],['bk','사업단 실적'],['out','취합·분석'],['data','자료·설정']];
   const sub=`<div class="seg sub" role="group" aria-label="관리자 화면">${tabs.map(t=>`<button data-admtab="${t[0]}" aria-pressed="${t[0]===T}">${t[1]}</button>`).join('')}</div>`;
   if(T==='people') return sub+`<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">교수 추가</h2></div>
     <p class="msg">추가하면 그 교수님의 개인 링크도 함께 만들어져요. 담당 교수는 진행 현황 표에서 나중에 바꿀 수 있어요.</p>
@@ -32,7 +32,7 @@ function adminHome(){
       <textarea id="ba-text" placeholder="김○○: 홍길동, 김철수, 이영희&#10;박○○: 최민수, 정수진" style="min-height:150px"></textarea>
       <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details></div>`;
   if(T==='out') return sub+`<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">취합</h2></div>
-    <p class="msg">엑셀 파일은 항목별 시트로 나뉘어 내려받아집니다. 표 복사는 한 항목을 엑셀에 바로 붙여 넣을 때 쓰세요.</p>
+    <p class="msg">엑셀 파일은 항목별 시트로 나뉘어 내려받아집니다 (맨 끝에 사업단 자체 실적 시트). 표 복사는 한 항목을 엑셀에 바로 붙여 넣을 때 쓰세요.</p>
     <div class="export"><span class="msg">기간</span><input type="month" id="rg-from" value="${esc(S.range.from)}" style="width:auto" aria-label="시작 월"><span>~</span><input type="month" id="rg-to" value="${esc(S.range.to)}" style="width:auto" aria-label="끝 월">
       <span class="msg">비우면 전체. 논문은 게재연월, 연구비는 수행기간이 겹치는 과제, 명단은 그 기간에 재학·재직한 사람이 들어가요. 날짜가 비어 있는 항목은 늘 포함돼요.</span></div>
     <div class="export"><button class="btn primary" data-act="xlsx">엑셀 파일 내려받기</button>
@@ -43,6 +43,7 @@ function adminHome(){
   <div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">실적 육각형 · 학과 결산</h2></div>
     <p class="msg">담당 교수가 <b>확인</b>한 실적만으로 ① 실적 육각형의 학과 기준(6개 축별 10·25·50·75·90% 값)과 ② 학과 결산(연도·학기별 건수와 상위 실적)을 만들어 게시합니다. 결산은 <b>교수 이름 없이</b> 모든 링크의 <b>학과 결산</b> 탭에 보이고, 논문 제목 등은 그대로 나와요. 학기 말 검토가 끝난 뒤 눌러 주세요. 마지막 게시: <b>${esc((S.data.bench||{}).at||'없음')}</b></p>
     <div class="export"><button class="btn primary" data-act="publish">집계 게시</button></div></div>`;
+  if(T==='bk') return sub+bkPanel();
   if(T==='data') return sub+setupPanels();
   return sub+`<div class="head"><h2>전체 진행 현황</h2></div>
   <div class="kpis">
@@ -115,6 +116,7 @@ function exportXlsx(){
     .concat(S.data.profs.map(p=>{const st=stats(p);return [p.name,p.ename||'',p.major||'',p.type,p.rank||'',p.rid||'',p.hired||'',/^기금교수/.test(p.rank||'')?'예':(p.rank?'아니오':''),revName(p.rev),st.done+'/'+CATS.length,st.n,st.fix,p.updated||'']}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ph),'교수 현황');
   CATS.forEach(c=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(catRows(c.key)),c.name.replace(/[\\/?*\[\]:]/g,'·').slice(0,31)));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(bkRows()),'사업단 자체 실적');
   const d=new Date(), rg=(S.range.from||S.range.to)?`_${(S.range.from||'처음').replace('-','')}-${(S.range.to||'현재').replace('-','')}`:'';XLSX.writeFile(wb,`BK21_실적조사${rg}_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.xlsx`);
 }
 

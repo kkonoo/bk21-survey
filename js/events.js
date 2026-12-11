@@ -21,6 +21,8 @@ document.addEventListener('click',async e=>{
   if(b.dataset.revoke){await revokeRev(b.dataset.revoke);return}
   if(b.dataset.svdel){await svDel(b.dataset.svdel);return}
   if(b.dataset.admin){await setAdmin(b.dataset.admin,!!b.dataset.on);return}
+  if(b.dataset.bkedit){S.bkEdit=b.dataset.bkedit;render();return}
+  if(b.dataset.bkdel){await bkDel(b.dataset.bkdel);return}
   if(b.dataset.delkey){await delKey(b.dataset.delkey);return}
   if(b.dataset.expand){const id=b.dataset.expand;S.expanded.has(id)?S.expanded.delete(id):S.expanded.add(id);render();return}
   if(b.dataset.edit){S.editing=b.dataset.edit;render();return}
@@ -56,6 +58,9 @@ document.addEventListener('click',async e=>{
   if(act==='formcopy') await formCopy();
   if(act==='copy'){S.exportCat=$('#exp-cat').value;S.tsv=catRows(S.exportCat).map(r=>r.map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');render();
     try{await navigator.clipboard.writeText(S.tsv);toast('복사했어요. 엑셀에 붙여 넣으세요')}catch(_){const t=$('#tsv');t.focus();t.select();toast('아래 내용을 선택해 복사해 주세요')}}
+  if(act==='bkadd'){S.bkEdit='new';render()}
+  if(act==='bkcancel'){S.bkEdit=null;render()}
+  if(act==='bkimport') await bkImport();
   if(act==='seed') await seedImport();
   if(act==='rosteradd') await rosterAdd();
   if(act==='patch') await patchImport();
@@ -118,6 +123,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('keydown',e=>{if(e.target.id==='ai-key'&&e.key==='Enter')e.preventDefault()}); // 키 칸에서 엔터로 저장되지 않게
 document.addEventListener('submit',async e=>{
   e.preventDefault(); const form=e.target;
+  if(form.id==='bk-form'){await bkSave(form);return}
   const c=CAT[form.dataset.cat], f={}, miss=[];
   c.fields.forEach(fd=>{
     if(fd.t==='multi') f[fd.k]=[...form.querySelectorAll(`input[name="${fd.k}"]:checked`)].map(x=>x.value);
