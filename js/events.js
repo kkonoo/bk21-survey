@@ -9,6 +9,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.admtab){S.adminTab=b.dataset.admtab;S.tsv='';render();return}
   if(b.dataset.goto){S.cat=b.dataset.goto;render();return}
   if(b.dataset.simmet){S.sim.met=b.dataset.simmet;render();return}
+  if(b.dataset.simppl){S.sim.ppl=b.dataset.simppl;S.sim.met='stu';render();return}
   if(b.dataset.simwho){S.sim.who=b.dataset.simwho;S.sim.n=0;render();return} // 대상을 바꾸면 그 대상 전원 참여부터
   if(b.dataset.simpick){const id=b.dataset.simpick;S.sim.pick.has(id)?S.sim.pick.delete(id):S.sim.pick.add(id);S.sim.miss=[];render();return}
   if(b.dataset.simn){S.sim.n=+b.dataset.simn;simUpdate();return}
