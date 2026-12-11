@@ -37,7 +37,7 @@ function navHTML(p,mode){
 }
 function profView(pid,mode){const p=prof(pid);if(!p)return '<div class="empty">교수 정보를 불러오지 못했어요.</div>';return `<div class="layout">${navHTML(p,mode)}<section>${S.cat==='home'||(S.cat==='promo'&&!promoOK(p,mode))||(S.cat==='hex'&&mode==='rev')?homePanel(p,mode):S.cat==='promo'?promoPanel(p):S.cat==='hex'?hexPanel(p):catPanel(p,CAT[S.cat],mode)}</section></div>`}
 
-const isNew=p=>(p.hired&&p.hired>='2017-03')||(!p.hired&&!!p.newflag); // 신임교수 (안내 화면 표시·참여 교수 시뮬레이션)
+const isNew=p=>!!p.hired&&p.hired>='2017-03'; // 신임교수: 국내 최초 임용일로만 판정 (의과학과 겸임·BK 참여일로 붙은 예전 신임 표시는 쓰지 않음)
 // 안내 화면 맨 위 공지 (새 공지는 맨 앞에 넣기). 마감일이 들어가서 그릴 때마다 만듦
 const NOTICES=()=>[`<b>마감(${esc(S.data.deadline)})까지 실적 내용은 꼭 다 채워 주세요.</b> 증빙 첨부는 마감 뒤에 해도 돼요.`,PRIVACY_NOTE+' 사진이면 가리고 찍거나, PDF면 가린 뒤 다시 저장해서 올려 주세요. 이미 올린 파일에 가리지 않은 정보가 있으면 BK 사무국에 알려 주세요 (카드에서 ×로 지워도 드라이브 휴지통에 30일 동안 남아요).'];
 // 마감일 글자(2026.12.20 · 2026-12-20 · 12월 20일)에서 남은 날 수. 읽을 수 없으면 null

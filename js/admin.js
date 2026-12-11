@@ -30,7 +30,12 @@ function adminHome(){
     <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">담당 교수 일괄 배정</summary>
       <p class="msg">한 줄에 한 분씩 <b>담당 교수: 교수, 교수, …</b> 로 적고 적용을 누르세요. 적힌 교수님만 바뀌고, 나머지는 그대로예요.</p>
       <textarea id="ba-text" placeholder="김○○: 홍길동, 김철수, 이영희&#10;박○○: 최민수, 정수진" style="min-height:150px"></textarea>
-      <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details></div>`;
+      <div class="export"><button class="btn primary" data-act="bulkassign">적용</button><span class="msg" id="ba-msg"></span></div></details>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">국내 최초 임용일 일괄 입력 (비어 있는 교수 ${P.filter(p=>!p.hired).length}명)</summary>
+      <p class="msg">신임 교수는 <b>국내 최초 임용일</b>이 2017.3 이후인지로만 정해요 (의과학과 겸임일·BK 참여일은 쓰지 않아요). 엑셀에서 <b>이름</b>과 <b>임용일</b> 두 칸을 복사해 붙여 넣거나, 한 줄에 한 분씩 <b>이름 2013-03-01</b> 로 적고 적용을 누르세요. 2013.3.1, 20130301도 돼요. 적힌 교수님만 바뀌어요.</p>
+      ${P.some(p=>!p.hired)?`<p class="msg">비어 있는 교수: ${P.filter(p=>!p.hired).map(p=>esc(p.name)).join(', ')}</p>`:''}
+      <textarea id="bh-text" placeholder="홍길동	2013-03-01&#10;김철수	2019.9.1" style="min-height:150px"></textarea>
+      <div class="export"><button class="btn primary" data-act="bulkhired">적용</button><span class="msg" id="bh-msg"></span></div></details></div>`;
   if(T==='out') return sub+`<div class="panel" style="margin-top:18px"><div class="head"><h2 style="font-size:17px">취합</h2></div>
     <p class="msg">엑셀 파일은 항목별 시트로 나뉘어 내려받아집니다 (맨 끝에 사업단 자체 실적 시트). 표 복사는 한 항목을 엑셀에 바로 붙여 넣을 때 쓰세요.</p>
     <div class="export"><span class="msg">기간</span><input type="month" id="rg-from" value="${esc(S.range.from)}" style="width:auto" aria-label="시작 월"><span>~</span><input type="month" id="rg-to" value="${esc(S.range.to)}" style="width:auto" aria-label="끝 월">
@@ -263,6 +268,23 @@ async function bulkAssign(){
     const rest=S.data.profs.filter(p=>!seen.has(p.id)&&!S.data.reviewers.some(r=>r.name===p.name)).map(p=>p.name);
     render(); const m2=$('#ba-msg'); m2.closest('details').open=true;
     m2.textContent=`${upd.length}명 바꿨어요.`+(miss.length?` 명단에 없는 이름: ${miss.join(', ')}.`:'')+(rest.length?` 표에 없어 그대로 둔 교수: ${rest.join(', ')}`:'');
+  }catch(e){fail(e)}
+}
+
+/* ===== 국내 최초 임용일 일괄 입력: 한 줄에 "이름 날짜" ===== */
+async function bulkHired(){
+  const lines=$('#bh-text').value.split('\n').map(x=>x.trim()).filter(Boolean), upd=[], miss=[], bad=[];
+  lines.forEach(l=>{const m=l.match(/^(.+?)[\s:：,]+(\d{4})[.\-\/년\s]*(\d{1,2})[.\-\/월\s]*(\d{1,2})?[.일\s]*$/)||l.match(/^(.+?)[\s:：,]+(\d{4})(\d{2})(\d{2})$/);
+    if(!m){bad.push(l);return}
+    const n=m[1].replace(/\s*교수(님)?$/,'').trim(), mo=+m[3], d=+(m[4]||1);
+    if(mo<1||mo>12||d<1||d>31){bad.push(l);return}
+    const v=`${m[2]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`, p=S.data.profs.find(x=>x.name===n);
+    if(!p){miss.push(n);return} if(p.hired!==v) upd.push([p,v])});
+  const msg=$('#bh-msg'), note=(miss.length?` 명단에 없는 이름: ${miss.join(', ')}.`:'')+(bad.length?` 읽지 못한 줄: ${bad.join(' / ')}`:'');
+  if(!upd.length){msg.textContent='바뀌는 임용일이 없어요.'+note;msg.className='msg';return}
+  if(!confirm(`${upd.length}명의 국내 최초 임용일을 바꿀까요?\n`+upd.map(([p,v])=>`${p.name}: ${p.hired||'(비어 있음)'} → ${v}`).join('\n')+(note?'\n'+note:''))) return;
+  try{const b=db.batch();upd.forEach(([p,v])=>b.update(db.doc('profs/'+p.id),{hired:v}));await b.commit();upd.forEach(([p,v])=>p.hired=v);
+    render(); const m2=$('#bh-msg'); m2.closest('details').open=true; m2.textContent=`${upd.length}명 바꿨어요.`+note;
   }catch(e){fail(e)}
 }
 
