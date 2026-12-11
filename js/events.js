@@ -64,6 +64,7 @@ document.addEventListener('click',async e=>{
   if(act==='addprof') await addProf();
   if(act==='grantrev') await grantRev();
   if(act==='bulkassign') await bulkAssign();
+  if(act==='bulkhired') await bulkHired();
   if(act==='jcrup') await jcrUpload();
   if(act==='jcrfill') await jcrFill();
   if(act==='svfetch') await svFetch();
