@@ -59,6 +59,8 @@ document.addEventListener('click',async e=>{
   if(act==='chadd'){const box=b.closest('form').querySelector('.chist');box.insertAdjacentHTML('beforeend',chistRow({}));box.lastElementChild.querySelector('input').focus();return}
   if(act==='suryo'){const v={basis:$('#sr-basis').value,ms:$('#sr-ms').value.trim(),phd:$('#sr-phd').value.trim(),int:$('#sr-int').value.trim()};
     try{await db.doc('config/app').set({suryo:v},{merge:true});S.data.suryo=v;toast('수료생 인정 기한을 저장했어요')}catch(er){fail(er)} render()}
+  if(act==='stip'){const v={ms:$('#st-ms').value.trim(),sr:$('#st-sr').value.trim(),phd:$('#st-phd').value.trim()};
+    try{await db.doc('config/app').set({stip:v},{merge:true});S.data.stip=v;toast('장학금 단가를 저장했어요')}catch(er){fail(er)} render()}
   if(act==='doi') await doiFill();
   if(act==='aifill') await aiFill();
   if(act==='aikey-clear'){setAiKey('');$('#ai-key').value='';toast('API 키를 지웠어요')}
@@ -127,6 +129,7 @@ document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.datase
 document.addEventListener('input',e=>{
   if(e.target.id==='ai-key')setAiKey(e.target.value.trim());
   if(e.target.id==='sim-n'){S.sim.n=+e.target.value;simUpdate()}
+  if(/^st-(ms|sr|phd)$/.test(e.target.id)){S.data.stip=Object.assign(stipCfg(),{[e.target.id.slice(3)]:e.target.value});$('#sim-stip').innerHTML=simStip()} // 저장 전에도 바로 계산
   if(e.target.id==='sv-key')setSvKey(e.target.value.trim());
   if(e.target.dataset.max){const n=e.target.value.replace(/\s/g,'').length,m=+e.target.dataset.max;const c=document.querySelector(`[data-ctr="${e.target.name}"]`);c.textContent=`${n} / ${m}자 (공백 제외)`;c.classList.toggle('over',n>m)}
 });

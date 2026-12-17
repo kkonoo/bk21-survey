@@ -6,6 +6,16 @@ S.sim={n:0,who:'all',met:'paper',ppl:'stu',ifk:'',from:'2021-01',to:'',pick:new 
 const SIM_WHO=[['all','전체'],['senior','시니어만'],['new','신임만'],['pick','명단으로']];
 // 인원 지표로 셀 사람: 대학원생 / 연구원 / 둘 다
 const SIM_PPL=[['stu','학생','대학원생'],['res','연구원','연구원'],['all','학생+연구원','대학원생+연구원']];
+// 장학금 월 단가(만 원): 5단계 시안의 '27 지역 단가가 기본값. 관리자가 바꿔 저장 (config/app stip)
+const stipCfg=()=>Object.assign({ms:115,sr:165,phd:195},S.data.stip||{});
+// 장학금 단가를 매길 과정: 수료생과 박사 5학기·석박통합 9학기부터는 박사수료, 석박통합 8학기까지는 석사. 입학 연월이 없으면 과정대로
+function stipCls(f){
+  if(f.status==='수료')return f.degree==='석사'?'ms':'sr';
+  const a=ymOf(f.admit),d=new Date(),sem=a?semIdx(d.getFullYear()*100+d.getMonth()+1)-semIdx(a)+1:0;
+  if(f.degree==='박사')return sem>=5?'sr':'phd';
+  if(f.degree==='석박통합')return sem>=9?'sr':'ms';
+  return 'ms';
+}
 const simPpl=(s,q)=>S.sim.ppl==='res'?q:S.sim.ppl==='all'?s+q:s;
 // 임상교수: 연구 실적(논문·IF·연구비·FWCI)은 빼고 학생·연구원만 셈. 연구 실적 1인당 값은 임상이 아닌 참여 교수 수(nr)로 나눔
 const noClin=f=>(r,y)=>r.clin?null:f(r,y);
@@ -29,7 +39,7 @@ function simRows(){
   const nk=s=>String(s||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
   const rows=S.data.profs.filter(p=>m.who==='senior'?!isNew(p):m.who==='new'?isNew(p):true).map(p=>{
     const P=itemsOf(p.id,'paper').filter(i=>inP(dkey(i))).map(i=>{const v=parseFloat(i.f[ik]);const w=parseFloat(i.f.fwci);return {k:nk(i.f.doi)||nk(i.f.title)||i.id,v:v>0?v:0,miss:!(v>0),w:isNaN(w)?null:w}});
-    const R=itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).map(i=>({k:nk(i.f.sid)||nk(i.f.name)+i.f.degree,ms:i.f.degree==='석사'}));
+    const R=itemsOf(p.id,'roster').filter(i=>isCurStu(i.f)).map(i=>({k:nk(i.f.sid)||nk(i.f.name)+i.f.degree,ms:i.f.degree==='석사',sc:stipCls(i.f)}));
     const Q=itemsOf(p.id,'roster').filter(i=>i.f.status==='계약 중'&&degGroup(i.f.degree)==='연구원').map(i=>({k:nk(i.f.name)+i.f.degree})); // 연구원: 지금 계약 중인 박사후연구원·연구교수·석사·학사연구원
     const gr=itemsOf(p.id,'grant').reduce((s,i)=>s+Object.entries(i.f.paid||{}).reduce((a,[yr,v])=>a+(+yr>=yf&&+yr<=yt?parseFloat(String(v).replace(/,/g,''))||0:0),0),0);
     const W=P.filter(x=>x.w!==null);return {p,P,R,Q,gr,clin:p.type==='임상',ifs:P.reduce((s,x)=>s+x.v,0),nw:isNew(p),fund:/^기금교수/.test(p.rank||''),fw:W.length?W.reduce((s,x)=>s+x.w,0)/W.length:null};
@@ -38,10 +48,10 @@ function simRows(){
   const pk=r=>m.who==='pick'&&m.pick.has(r.p.id)?1:0; // 명단으로: 명단에 든 교수를 위로
   rows.sort((a,b)=>pk(b)-pk(a)||(b.val??-1)-(a.val??-1)||b.ifs-a.ifs||a.p.name.localeCompare(b.p.name,'ko'));
   // 1위부터 k명까지 참여할 때의 누적값
-  const sp=new Set(), ss=new Set(), sq=new Set(), c={nr:0,ifs:0,miss:0,ms:0,phd:0,basic:0,clin:0,nw:0,fund:0,fws:0,fwn:0,gr:0};
+  const sp=new Set(), ss=new Set(), sq=new Set(), c={nr:0,ifs:0,miss:0,ms:0,phd:0,kms:0,ksr:0,kphd:0,basic:0,clin:0,nw:0,fund:0,fws:0,fwn:0,gr:0};
   rows.forEach((r,k)=>{
     if(!r.clin){c.nr++;r.P.forEach(x=>{if(sp.has(x.k))return;sp.add(x.k);c.ifs+=x.v;if(x.miss)c.miss++;if(x.w!==null){c.fws+=x.w;c.fwn++}});c.gr+=r.gr}
-    r.R.forEach(x=>{if(ss.has(x.k))return;ss.add(x.k);c[x.ms?'ms':'phd']++});
+    r.R.forEach(x=>{if(ss.has(x.k))return;ss.add(x.k);c[x.ms?'ms':'phd']++;c['k'+x.sc]++});
     r.Q.forEach(x=>sq.add(x.k));
     if(r.p.type==='기초')c.basic++;else if(r.p.type==='임상')c.clin++;
     if(r.nw)c.nw++; if(r.fund)c.fund++;
@@ -54,6 +64,17 @@ function simHead(){
   const N=S.sim.n, c=S.simRows[N-1].cum, who=(SIM_WHO.find(w=>w[0]===S.sim.who)||SIM_WHO[0])[1];
   return `${S.sim.who==='pick'?'명단':who+' '+S.simRows.length+'명 중'} ${N}명을 참여시킬 때 총 대학원생 ${c.ns}명 (석사 ${c.ms} · 박사·통합 ${c.phd}) · 연구원 ${c.nq}명`;
 }
+// 장학금: 지금 N명의 지도학생 전원에게 월 단가로 12개월 줄 때의 연 총액, 그리고 그 70%
+const stipWon=v=>{v=Math.round(v);const e=Math.floor(v/10000),m=v%10000;return (e?e+'억 ':'')+(m||!e?m.toLocaleString()+'만 ':'')+'원'};
+function simStip(){
+  const c=S.simRows[S.sim.n-1].cum, r=stipCfg(), t=(c.kms*(+r.ms||0)+c.ksr*(+r.sr||0)+c.kphd*(+r.phd||0))*12;
+  return `지도학생 ${c.ns}명 전원에게 주려면 연 <b>${stipWon(t)}</b> (석사 ${c.kms}명 · 박사수료 ${c.ksr}명 · 박사 ${c.kphd}명) · 이공계 상한인 지도학생 70%만 주면 연 <b>${stipWon(t*.7)}</b>`;
+}
+function stipBox(){const r=stipCfg(),box=(k,l)=>`<label class="msg">${l} <input id="st-${k}" type="number" min="0" value="${esc(r[k])}" style="width:80px" aria-label="${l} 월 장학금 (만 원)"> 만 원</label>`;
+  return `<div class="stip"><h3 style="margin:0 0 8px;font-size:16px">장학금</h3>
+    <div class="export" style="margin-top:0"><span class="msg">월 단가</span>${box('ms','석사')}${box('sr','박사수료')}${box('phd','박사')}<button class="btn" data-act="stip">저장</button></div>
+    <p class="sim-stip" id="sim-stip">${simStip()}</p>
+    <p class="msg">기본값은 5단계 시안의 '27 지역 단가예요. 단가는 12개월로 곱해요. 수료생, 박사 5학기·석박통합 9학기부터는 박사수료 단가, 석박통합 8학기까지는 석사 단가로 세요 (학기는 입학 연월부터, 입학 연월이 없으면 과정대로). 70%는 전체 금액에 0.7을 곱한 값이에요.</p></div>`}
 // 지표 카드 6개: 누르면 그 지표로 줄 세우기와 그래프가 바뀜
 function simCards(){
   const c=S.simRows[S.sim.n-1].cum, y=simYears();
@@ -97,7 +118,7 @@ function simChart(){
 }
 function simNAt(svg,e){const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*SCH.W, M=S.simRows.length;return Math.min(M,Math.max(1,Math.round((x-SCH.L)/(SCH.W-SCH.L-SCH.R)*(M-1))+1))}
 // 막대·그래프·표에서 N만 바뀔 때: 입력 막대는 그대로 두고 나머지만 다시 그림
-function simUpdate(){$('#sim-n').value=S.sim.n;$('#sim-nv').textContent=S.sim.n+'명';$('#sim-head').textContent=simHead();$('#sim-cards').innerHTML=simCards();$('#sim-extra').textContent=simExtra();$('#sim-chart').innerHTML=simChart();$('#sim-tbl').innerHTML=simTable()}
+function simUpdate(){$('#sim-n').value=S.sim.n;$('#sim-nv').textContent=S.sim.n+'명';$('#sim-head').textContent=simHead();$('#sim-cards').innerHTML=simCards();$('#sim-extra').textContent=simExtra();$('#sim-stip').innerHTML=simStip();$('#sim-chart').innerHTML=simChart();$('#sim-tbl').innerHTML=simTable()}
 function simPanel(){
   const m=S.sim; if(!S.data.profs.length) return '';
   if(!m.ifk)m.ifk=S.data.jcrBase?'cur':'pub'; if(!m.from)m.from='2021-01'; if(!m.to)m.to=thisMonth();
@@ -118,6 +139,7 @@ function simPanel(){
     <div class="simcards" id="sim-cards">${simCards()}</div>
     ${P?'':`<div class="slide"><label for="sim-n">참여 교수</label><input type="range" id="sim-n" min="1" max="${M}" value="${m.n}"><b id="sim-nv">${m.n}명</b><span class="msg">/ ${M}명</span></div>`}
     <p class="msg" id="sim-extra">${simExtra()}</p>
+    ${stipBox()}
     ${P?'':`<div id="sim-chart" style="margin-top:12px">${simChart()}</div>`}
     <h3 style="margin:22px 0 10px;font-size:16px">실적 순위</h3>
     <div id="sim-tbl">${simTable()}</div>
