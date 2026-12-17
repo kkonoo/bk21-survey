@@ -112,6 +112,9 @@ nav.cats button.promo-nav[aria-current="true"]{color:var(--navy)}
 @media (max-width:600px){.simcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sim .slide{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:18px}
 .sim .slide label{font-weight:700}
+.sim .stip{margin-top:16px;padding:14px 16px;background:var(--sunk);border-radius:12px}
+.sim .sim-stip{margin:10px 0 4px;font-size:15px;font-variant-numeric:tabular-nums}
+.sim .sim-stip b{color:var(--navy)}
 .sim .slide input{flex:1 1 200px;width:auto;padding:0;border:0;background:none;accent-color:var(--navy)}
 .sim .slide b{font-size:20px;color:var(--navy);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 .sim td.num,.sim th.num{text-align:right;font-variant-numeric:tabular-nums}

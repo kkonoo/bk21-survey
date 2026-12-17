@@ -45,7 +45,7 @@ const docOf=d=>{const x=Object.assign({id:d.id},d.data());if(x.cat==='roster'&&x
 async function loadCommon(){
   const [rv,cfg]=await Promise.all([db.collection('reviewers').get(),db.doc('config/app').get()]);
   S.data.reviewers=rv.docs.map(docOf).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
-  if(cfg.exists){const c=cfg.data();S.data.deadline=c.deadline||'추후 공지';S.data.uploadUrl=c.uploadUrl||'';S.data.jcrYears=c.jcrYears||[];S.data.jcrBase=c.jcrBase||'';S.data.bench=c.bench||null;S.data.recap=c.recap||null;S.data.suryo=c.suryo||null}
+  if(cfg.exists){const c=cfg.data();S.data.deadline=c.deadline||'추후 공지';S.data.uploadUrl=c.uploadUrl||'';S.data.jcrYears=c.jcrYears||[];S.data.jcrBase=c.jcrBase||'';S.data.bench=c.bench||null;S.data.recap=c.recap||null;S.data.suryo=c.suryo||null;S.data.stip=c.stip||null}
 }
 function putProf(p){const i=S.data.profs.findIndex(x=>x.id===p.id);if(i>=0)S.data.profs[i]=p;else S.data.profs.push(p);S.data.profs.sort((a,b)=>a.name.localeCompare(b.name,'ko'))}
 function putItems(pid,list){S.data.items=S.data.items.filter(i=>i.prof!==pid).concat(list)}
